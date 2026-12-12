@@ -172,9 +172,9 @@
       H.poly(upper, [mark(x, 0.06), mark(x + 0.29, 0.09), mark(x + 0.86, 0.96)], ivory, H.FRONT);
     }
     const wristY = 1.52 - body.elbow.length / u;
-    H.loft(lower, [[1.09, 0.83, 0.89, 0.38, 0, -0.12], [0.51, 1.31, 1.36, 0.56, 0, -0.13],
-      [-0.11, 1.5, 1.53, 0.66, 0, -0.08], [-0.89, 1.74, 1.78, 0.81, 0, 0.03],
-      [-1.53, 1.77, 1.84, 0.77, 0, 0.08], [-2.32, 1.61, 1.71, 0.69], [wristY, 1.05, 1.11, 0.39]], skin);
+    H.loft(lower, [[1.09, 0.9, 0.96, 0.42, 0, -0.12], [0.51, 1.44, 1.49, 0.62, 0, -0.13],
+      [-0.11, 1.61, 1.66, 0.71, 0, -0.08], [-0.89, 1.74, 1.78, 0.81, 0, 0.03],
+      [-1.53, 1.69, 1.78, 0.77, 0, 0.05], [-2.32, 1.55, 1.61, 0.69], [wristY, 1.24, 1.29, 0.45]], skin);
     wrap(lower, -2.22, 1.72, 1.81, 2.24);
     for (const side of [-1, 1]) {
       const inlay = (y, z) => [side * (1.74 + 0.15 * (y + 2.69)), y, z];
@@ -184,9 +184,9 @@
     }
     body.elbow.deltoid = 0.44 * u;
     body.elbow.relaxed = 0.44;
-    body.arm = H.scaled(upper, u);
-    body.armL = H.scaled(covered, u);
-    body.forearm = body.forearmL = H.scaled(lower, u);
+    body.arm = fitted(upper, u, 0.88, 1, 0.89);
+    body.armL = fitted(covered, u, 0.88, 1, 0.89);
+    body.forearm = body.forearmL = fitted(lower, u, 0.78, 1, 0.8);
     body.handL = hand(1, skin, u);
     body.handR = hand(-1, skin, u);
   };
@@ -318,6 +318,11 @@
     sash(g);
     mantle(g);
     const waist = g.verts.length;
+    for (let i = 0; i < waist; i += 3) {
+      const t = Math.max(0, Math.min(1, (g.verts[i + 1] - 3.9) / 2.6));
+      g.verts[i] *= 1 - 0.085 * t;
+      g.verts[i + 2] *= 1 - 0.1 * t;
+    }
     H.fur(g, [0.82, 3.71, 2.3, 0.86], [[3.22, "#67331f", "#48221a", 0.14], [2.56, "#ce8746", "#96562f", 0.28]], 1.39, 4);
     H.loft(g, [[0.52, 3.75, 2.43, 0.77], [0.73, 3.76, 2.44, 0.77], [1.7, 3.49, 2.38, 0.78],
       [1.89, 3.42, 2.34, 0.79]], [bronze, ink, gold]);
@@ -335,8 +340,8 @@
   const leg = (side, skin, u) => {
     const H = BL.heroBody, g = geometry();
     H.loft(g, [[0.45, 1.83, 1.91, 0.66], [-0.89, 1.95, 2.04, 0.69],
-      [-1.77, 1.88, 2.02, 0.63, 0.06 * side, 0.05], [-2.47, 1.66, 1.83, 0.65, -0.06 * side, 0.08],
-      [-2.82, 1.43, 1.57, 0.62, 0, 0.17], [-3.03, 1.36, 1.55, 0.73, 0, 0.35],
+      [-1.77, 1.88, 1.94, 0.63, 0.06 * side, 0.13, [0.76, 0.63]], [-2.47, 1.66, 1.69, 0.65, -0.06 * side, 0.22, [0.81, 0.61]],
+      [-2.82, 1.43, 1.5, 0.62, 0, 0.24, [0.72, 0.61]], [-3.03, 1.36, 1.54, 0.73, 0, 0.36],
       [-3.4, 1.34, 1.51, 0.75, 0, 0.33], [-3.68, 1.27, 1.34, 0.64, 0, 0.16],
       [-3.86, 1.39, 1.41, 0.64, 0, 0.04], [-4.33, 1.54, 1.57, 0.64, -0.05 * side, -0.11],
       [-4.77, 1.47, 1.52, 0.6, -0.05 * side, -0.14], [-5.34, 1.16, 1.29, 0.5, 0, -0.16],
@@ -352,19 +357,19 @@
     }
     return fitted(g, u, 0.9, 1, 0.93);
   };
-  const sprig = (g, side, size) => {
-    const H = BL.heroBody, leaf = side > 0 ? "#65bd26" : "#299d53";
+  const sprig = (g) => {
+    const H = BL.heroBody, size = 0.66;
     const rows = [[0, 0, 0, 0], [1.01, 1.07, 0.92, 0.19], [2.71, 1.75, 1.22, 0.47],
       [4.09, 1.78, 0.73, 0.99], [5.37, 1.23, 0, 1.68]];
     let last;
     for (const [x, y, w, z] of rows) {
-      const p = (a, b) => [0.32 + (x + a * 0.19) * side * size, 8.04 + (y + a * 0.76) * size, -0.67 + (z - a * 0.68 + b) * size];
+      const p = (a, b) => [0.32 - (x + a * 0.19) * size, 8.04 + (y + a * 0.76) * size, -0.67 + (z - a * 0.68 + b) * size];
       const row = [p(-w, 0), p(0, w * 0.24), p(w, 0)];
       if (last) for (let j = 0; j < 2; j++) {
         const patch = [last[j], last[j + 1], row[j + 1], row[j]];
         if (last[0][0] === last[1][0]) patch.shift();
         if (!w) patch.pop();
-        H.both(g, patch, j ? "#96d83e" : leaf, j ? "#308431" : "#176043");
+        H.both(g, patch, j ? "#96d83e" : "#299d53", j ? "#308431" : "#176043");
       }
       last = row;
     }
@@ -410,8 +415,8 @@
         [0.36, 0.62, 0.63, 0.28, side * 2.19, 4.43], [1, 0.5, 0.52, 0.25, side * 2.5, 4.54],
         [1.94, 0.29, 0.32, 0.13, side * 2.84, 4.52], [2.86, 0.035, 0.04, 0.016, side * 2.88, 4.31]],
         [bronze, gold, "#efc591", ivory, "#fff7d8"]);
-      sprig(g, side, side > 0 ? 1 : 0.66);
     }
+    sprig(g);
     H.loft(g, [[-3.53, 0.11, 0.12, 0.05, 0, 3.43], [-3, 0.62, 0.5, 0.24, 0, 3.7],
       [-2.67, 0.48, 0.45, 0.19, 0, 3.81], [-2.53, 0.62, 0.56, 0.21, 0, 3.81],
       [-2.09, 0.67, 0.6, 0.28, 0, 3.87], [-1.94, 0.61, 0.55, 0.27, 0, 3.87],
@@ -452,7 +457,7 @@
       model(k) {
         const u = k.u, skin = "#da854e", body = BL.heroBody.build(k, { skin });
         arms(body, skin, u);
-        body.armX = 5.19 * u;
+        body.armX = 4.75 * u;
         body.armScale = 0.925;
         body.armDrop = 0.42 * u;
         body.fist.palm *= body.armScale;
