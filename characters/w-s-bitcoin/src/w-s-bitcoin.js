@@ -444,15 +444,61 @@
     };
     return { headOpen: face(false), headClosed: face(true) };
   };
+  const python = (ride) => {
+    const path = ride ? [[-11, -12, 27], [-25, -11, 27], [-27, 10, 25], [-12, 30, 24], [21, 29, 28], [34, 48, 27], [36, 80, 10],
+      [31, 82, -18], [0, 79, -31], [-31, 78, -18], [-36, 74, 9], [-24, 60, 33]] :
+      [[12, 1, -108], [20, 3, -94], [10, 5, -80], [-21, 8, -71], [-33, 9, -46], [-4, 9, -26],
+      [32, 9, -14], [31, 9, 13], [3, 9, 26], [-23, 10, 28], [-23, 38, 43], [-12, 46, 60]];
+    const g = geometry(), points = [], [x, y, z] = path[11], parts = [g], sides = 16;
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 7; j++) {
+      const t = j / 7;
+      points.push(path[i].map((v, k) => v + ((path[Math.max(0, i - 1)][k] - v) * (1 - t) ** 2 +
+        (path[Math.min(11, i + 1)][k] - v) * t * t) / 2));
+    }
+    for (const [d, w, h] of [[4, 10, 6], [9, 11.8, 6.4], [15, 10.7, 6.2], [21, 8, 4.9], [26, 7, 4], [28, 5, 3]]) points.push([x, y, z + d, w, h]);
+    const ink = "#201e17", gold = "#f7ae30", moss = "#617539", cream = "#ffe4a4", sand = "#d9a14d";
+    points.forEach((p, i) => {
+      const [a, b, c, w = Math.min(10, 1 + i * .34, 6.3 + (83 - i) * .2), h = .91 * w] = p;
+      const [dx, dy, dz] = points[Math.min(i + 1, points.length - 1)].map((v, k) => v - points[Math.max(0, i - 1)][k]);
+      const l = Math.hypot(dx, dz), m = Math.hypot(l, dy);
+      for (let j = 0; j < sides; j++) {
+        const u = j * Math.PI / 8, r = w * Math.cos(u), s = h * Math.sin(u);
+        const n = pushVert(g, a + (dz * r - dx * dy * s / m) / l, b + s * l / m, c - (dx * r + dz * dy * s / m) / l);
+        if (!i) continue;
+        const q = j === sides - 1 ? n - j : n + 1, f = Math.floor(Math.abs(j - 3.5));
+        const d = Math.abs((i + (j > 3 ? 1 : 0)) % 9 - 4), spot = f + d;
+        const color = i >= 84 ? (j >= 8 ? cream : f === 3 ? ink : f === 2 ? sand : moss) :
+          j >= 10 && j <= 13 ? cream : spot < 2 ? "#9b652c" : spot < 3 ? sand : spot < 5 ? ink :
+          spot >= 8 ? cream : spot === 7 ? ink : (i + j) % 3 ? moss : "#768944";
+        face(g, [n - sides, q - sides, q, n], hexToRgb(color));
+      }
+    });
+    const tip = pushVert(g, x, y, z + 29), end = tip - sides;
+    face(g, Array.from({ length: sides }, (_, i) => sides - 1 - i), hexToRgb(ink));
+    for (let i = 0; i < sides; i++) face(g, [end + i, end + (i + 1) % sides, tip], hexToRgb(i < 8 ? moss : cream));
+    for (const side of [-1, 1]) {
+      const eye = (a, b, c, w, h, d, color) => parts.push(BL.models.bevelBox({ w, h, d, color, offset: { x: x + side * a, y: y + b, z: z + c } }));
+      eye(9.6, 2, 16, 3.8, 5.5, 6.8, ink);
+      eye(10.5, 2, 16.5, 3, 4.5, 5, gold);
+      eye(11.4, 2, 17.4, 2, 4, 1.2, ink);
+      eye(12, 3.3, 18, 1, 1, 1, "#fffde5");
+      eye(5, 1, 27, 2, 1.6, 2, ink);
+      eye(4, -.3, 27, 5.5, .6, 2.2, ink);
+      parts.push(tube({ rings: 5, segments: 5, path: t => ({ x: x + side * 2 * t ** 3, y: y - .5 - t, z: z + 28 + 11 * t }),
+        radius: t => .65 - .56 * t, colorFn: () => "#ca2d49" }));
+    }
+    return BL.heroBody.scaled(merge(...parts), .01);
+  };
   BL.characters.add({
     handle: "w-s-bitcoin",
     joined: 1788800916,
     lastCommit: 1788178261,
-    look: { height: 1.22, portrait: { min: [-1, -2, 0], max: [7, 7, 8] }, stoneAxe: true, hairless: true, petRidesHat: true },
+    look: { height: 1.22, portrait: { min: [-1, -2, 0], max: [7, 7, 8] }, stoneAxe: true, hairless: true },
     dress: {
       extras(k) {
-        k.parts.dog = BL.reptilePets.create("crocodile", { hip: k.legH, traits: k.traits });
-        BL.scene.addChild(k.root, k.parts.dog);
+        const pet = k.parts.dog = BL.scene.createNode({ geometry: python(false), position: { x: 1, y: -k.legH, z: 0 } });
+        pet.skins = { neck: python(true) };
+        BL.scene.addChild(k.root, pet);
       },
       model(k) {
         const u = k.u, skin = "#da854e", body = BL.heroBody.build(k, { skin });
