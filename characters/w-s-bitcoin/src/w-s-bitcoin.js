@@ -54,6 +54,56 @@
       beveledStone(profile([[-1.25, 13.7], [1.2, 14.05], [0.45, 15.95], [-0.3, 17], [-0.9, 15.15]]),
         [0, (seat + 2.2 * head) * u], 2.15 * head * u, 0.1 * u, stone, stoneChip)
     );
+    const leather = geometry(), edge = hexToRgb("#a77651"), underside = hexToRgb("#573720");
+    const bind = (parts, height, angle, width, lift, tone) => {
+      const nx = Math.cos(angle), ny = Math.sin(angle), centerY = height * u, hide = hexToRgb(tone);
+      const sections = parts.map(({ verts, faces }) => {
+        const points = [];
+        for (let i = 0; i < verts.length; i += 3) {
+          const x = verts[i] / u, y = (verts[i + 1] - centerY) / u;
+          points.push([nx * x + ny * y, nx * y - ny * x, verts[i + 2] / u]);
+        }
+        return { points, faces };
+      });
+      const sides = 20, step = Math.PI * 2 / sides;
+      const around = Array.from({ length: sides }, (_, i) => [Math.cos(i * step), Math.sin(i * step)]);
+      const rim = (offset) => {
+        const support = Array(sides).fill(-Infinity);
+        for (const { points, faces } of sections) for (const { i: indices } of faces) {
+          let a = points[indices[indices.length - 1]];
+          for (const index of indices) {
+            const b = points[index];
+            if ((a[0] < offset) !== (b[0] < offset)) {
+              const t = (offset - a[0]) / (b[0] - a[0]);
+              const y = a[1] + t * (b[1] - a[1]), z = a[2] + t * (b[2] - a[2]);
+              for (let j = 0; j < sides; j++) support[j] = Math.max(support[j], y * around[j][0] + z * around[j][1]);
+            }
+            a = b;
+          }
+        }
+        return support;
+      };
+      const rings = [-1, 1].map(side => {
+        const offset = side * width / 2, support = rim(offset);
+        return [0, 1].map(outer => around.map(([c, s], i) => {
+          const next = (i + 1) % sides, pad = lift + 0.075 * outer;
+          const tangent = (support[next] + pad - (support[i] + pad) * Math.cos(step)) / Math.sin(step);
+          const y = (support[i] + pad) * c - tangent * s, z = (support[i] + pad) * s + tangent * c;
+          const x = offset - side * 0.035 * outer;
+          return pushVert(leather, (nx * x - ny * y) * u, centerY + (ny * x + nx * y) * u, z * u);
+        }));
+      });
+      const layers = [rings[0][0], rings[0][1], rings[1][1], rings[1][0]];
+      for (let k = 0; k < 4; k++) for (let i = 0; i < sides; i++) {
+        const ring = layers[k], next = layers[(k + 1) % 4], j = (i + 1) % sides;
+        face(leather, [ring[i], ring[j], next[j], next[i]], k === 1 ? hide : k === 3 ? underside : edge);
+      }
+    };
+    bind(pieces, seat, 0.53, 0.54 * head, 0.035, "#805235");
+    bind(pieces, seat, -0.53, 0.54 * head, 0.15, "#976644");
+    bind([pieces[3]], seat + 1.67 * head, Math.PI / 2, 0.44 * head, 0.035, "#885939");
+    for (const y of [10.52, 10.96]) bind([pieces[0]], seat + (y - seat) * head, 1.51, 0.42 * head, 0.045, "#865938");
+    pieces.push(leather);
     const axe = merge(...pieces);
     axe.stoneAxe = true;
     axe.weaponLength = 20 * u;
