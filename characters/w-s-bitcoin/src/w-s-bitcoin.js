@@ -179,37 +179,100 @@
       points.push(path[i].map((v, k) => v + ((path[Math.max(0, i - 1)][k] - v) * (1 - t) ** 2 +
         (path[Math.min(11, i + 1)][k] - v) * t * t) / 2));
     }
-    for (const [d, w, h] of [[4, 10, 6], [9, 11.8, 6.4], [15, 10.7, 6.2], [21, 8, 4.9], [26, 7, 4], [28, 5, 3]]) points.push([x, y, z + d, w, h]);
-    const ink = "#201e17", gold = "#f7ae30", moss = "#617539", cream = "#ffe4a4", sand = "#d9a14d";
-    points.forEach((p, i) => {
-      const [a, b, c, w = Math.min(10, 1 + i * .34, 6.3 + (83 - i) * .2), h = .91 * w] = p;
+    // Keep the original 84 flexible rings. The rigid skull has fourteen sections
+    // from the neck flare to the nose, with a separate lip edge over the jaw.
+    const skull = [[2, 7.7, 5.48], [4, 9.55, 5.52], [6.5, 11.61, 5.76], [9, 12.17, 6.12],
+      [11, 11.95, 6.2], [13.5, 10.87, 6.02], [15.8, 9.81, 5.75], [17.4, 9.08, 5.52],
+      [19, 8.2, 5.25], [21.6, 7.21, 4.78], [24.2, 6.62, 4.38], [26.5, 6.12, 4.14],
+      [28.2, 4.98, 3.7], [29, 2.98, 2.82]];
+    const rim = [[1,-.18],[.984,.18],[.83,.62],[.53,.91],[0,1],[-.53,.91],[-.83,.62],[-.984,.18],
+      [-1,-.18],[-.983,-.235],[-.9,-.55],[-.61,-.8],[0,-.91],[.61,-.8],[.9,-.55],[.983,-.235]];
+    const ink = "#221914", cream = "#f6deb0";
+    const headScale = (i, j) => {
+      const k = j < 8 ? Math.min(j, 7 - j) : Math.min(j - 8, 15 - j) + 4;
+      if (k === 4) return i > 1 ? "#321f17" : "#906139";
+      if (k === 5) return i % 3 === 0 ? "#d9aa69" : "#efd095";
+      if (k > 5) return i % 4 === 0 ? "#eed4a1" : cream;
+      if (k === 0) return i < 7 ? (i <= 1 ? "#57361c" : "#352219") : i < 12 ? "#e6b76a" : "#bc803f";
+      if (k === 1) return i === 6 || i === 7 ? ink : i < 6 ? "#f0c57e" : i === 11 ? "#694125" : "#90512a";
+      if (k === 2) return i < 6 || i === 9 ? "#4e2f20" : i < 9 ? "#ae743b" : "#84512c";
+      return i === 4 || i === 5 || i === 9 ? "#77432a" : i % 2 ? "#a86a34" : "#995d2c";
+    };
+    const scale = (i, j) => {
+      const side = j > 3 && j < 12 ? 1 : 0;
+      const f = Math.min(Math.abs(j - 3.5), 16 - Math.abs(j - 3.5)) - .5;
+      const grain = Math.sin(i * 74.13 + j * 38.23) + Math.cos(i * 5.73 - j * 17.43);
+      if (f >= 6) return f === 6 && grain > 1 ? "#d4a367" : grain > 0 ? "#f5d8a4" : "#e7c38d";
+      const phase = i + 1.1 * Math.sin(.39 * i) + .44 * Math.sin(.97 * j) + .19 * grain;
+      const saddle = Math.abs((phase + 5.5) % 11 - 5.5) + 1.18 * f;
+      const flank = Math.hypot((Math.abs((phase + side * 2.3) % 11 - 5.5)) * .79, (f - 3.85) * 1.08);
+      if (i > 77 && f === 3) return ink;
+      if (saddle < 2.3) return grain > .4 ? "#bd8044" : "#a2642a";
+      if (saddle < 3.37) return "#e5a957";
+      if (flank < 1.13) return grain > 0 ? "#563421" : ink;
+      if (flank < 2.42) return grain > 0 ? "#d89d52" : "#c3883d";
+      if (f === 5 && grain > -.55) return "#e5b26c";
+      return grain > .4 ? "#49301e" : "#291b18";
+    };
+    const connect = (i, j, n, tone, split) => {
+      const q = j === sides - 1 ? n - j : n + 1;
+      const color = hexToRgb(tone);
+      if (!split) return face(g, [n - sides, q - sides, q, n], color);
+      const shine = color.map(c => Math.min(255, Math.round(c * (1.08 + .065 * Math.sin(i * 2.5 + j * 7.3)))));
+      if ((i + j) % 2) {
+        face(g, [n - sides, q - sides, q], color);
+        face(g, [n - sides, q, n], shine);
+      } else {
+        face(g, [n - sides, q - sides, n], shine);
+        face(g, [q - sides, q, n], color);
+      }
+    };
+    points.forEach(([a, b, c], i) => {
+      const w = Math.min(10.42 - .0019 * (i - 44) ** 2, .42 + i * .332, 6.02 + (83 - i) * .195);
       const [dx, dy, dz] = points[Math.min(i + 1, points.length - 1)].map((v, k) => v - points[Math.max(0, i - 1)][k]);
       const l = Math.hypot(dx, dz), m = Math.hypot(l, dy);
       for (let j = 0; j < sides; j++) {
-        const u = j * Math.PI / 8, r = w * Math.cos(u), s = h * Math.sin(u);
+        const u = j * Math.PI / 8, r = w * Math.cos(u), s = w * .91 * Math.max(-.92, Math.sin(u));
         const n = pushVert(g, a + (dz * r - dx * dy * s / m) / l, b + s * l / m, c - (dx * r + dz * dy * s / m) / l);
-        if (!i) continue;
-        const q = j === sides - 1 ? n - j : n + 1, f = Math.floor(Math.abs(j - 3.5));
-        const d = Math.abs((i + (j > 3 ? 1 : 0)) % 9 - 4), spot = f + d;
-        const color = i >= 84 ? (j >= 8 ? cream : f === 3 ? ink : f === 2 ? sand : moss) :
-          j >= 10 && j <= 13 ? cream : spot < 2 ? "#9b652c" : spot < 3 ? sand : spot < 5 ? ink :
-          spot >= 8 ? cream : spot === 7 ? ink : (i + j) % 3 ? moss : "#768944";
-        face(g, [n - sides, q - sides, q, n], hexToRgb(color));
+        if (i) connect(i, j, n, scale(i, j), j < 10 || j > 13);
       }
     });
-    const tip = pushVert(g, x, y, z + 29), end = tip - sides;
+    skull.forEach(([d, w, h], i) => {
+      for (let j = 0; j < sides; j++) {
+        const [a,b] = rim[j];
+        const n = pushVert(g, x + a * w, y + b * h, z + d);
+        connect(i, j, n, headScale(i, j), j < 8);
+      }
+    });
+    const tip = pushVert(g, x, y - .5, z + 29.5), end = tip - sides;
     face(g, Array.from({ length: sides }, (_, i) => sides - 1 - i), hexToRgb(ink));
-    for (let i = 0; i < sides; i++) face(g, [end + i, end + (i + 1) % sides, tip], hexToRgb(i < 8 ? moss : cream));
+    for (let i = 0; i < sides; i++) face(g, [end + i, end + (i + 1) % sides, tip], hexToRgb(i < 8 ? "#bb8445" : cream));
     for (const side of [-1, 1]) {
-      const eye = (a, b, c, w, h, d, color) => parts.push(BL.models.bevelBox({ w, h, d, color, offset: { x: x + side * a, y: y + b, z: z + c } }));
-      eye(9.6, 2, 16, 3.8, 5.5, 6.8, ink);
-      eye(10.5, 2, 16.5, 3, 4.5, 5, gold);
-      eye(11.4, 2, 17.4, 2, 4, 1.2, ink);
-      eye(12, 3.3, 18, 1, 1, 1, "#fffde5");
-      eye(5, 1, 27, 2, 1.6, 2, ink);
-      eye(4, -.3, 27, 5.5, .6, 2.2, ink);
-      parts.push(tube({ rings: 5, segments: 5, path: t => ({ x: x + side * 2 * t ** 3, y: y - .5 - t, z: z + 28 + 11 * t }),
-        radius: t => .65 - .56 * t, colorFn: () => "#ca2d49" }));
+      // 80 vertices of detail per side, keeping the original rig's total vertex count.
+      const patch = (indices, color) => face(g, side > 0 ? indices : indices.reverse(), hexToRgb(color));
+      const oval = (n, a, b, d, h, w, slope) => Array.from({ length: n }, (_, i) => {
+        const phi = i * 2 * Math.PI / n, dy = h * Math.cos(phi), dz = w * Math.sin(phi);
+        return pushVert(g, x + side * (a - slope * dz - .29 * dy), y + b + dy, z + d + dz);
+      });
+      const band = (outer, inner, color) => outer.forEach((p, i) => {
+        const j = (i + 1) % outer.length;
+        patch([p, outer[j], inner[j], inner[i]], typeof color === "string" ? color : color[i % color.length]);
+      });
+      const socket = oval(12, 9.34, 1.74, 16.64, 2.15, 2.52, .44);
+      const iris = oval(12, 9.81, 1.74, 16.64, 1.73, 1.84, .44);
+      const center = oval(12, 10.03, 1.74, 16.64, 1.13, 1.09, .44);
+      band(socket, iris, "#261a11");
+      band(iris, center, ["#b87b2c", "#e1a854", "#f1cf76", "#bd7a26"]);
+      patch(center, "#f7b550");
+      patch(oval(10, 10.11, 1.74, 16.73, 1.53, .48, .44), "#100f0c");
+      patch(oval(6, 10.21, 2.39, 17.06, .28, .34, .44), "#fff7d8");
+      const nostril = oval(8, 5.85, 1.31, 26.52, .74, .9, .48);
+      const opening = oval(8, 6, 1.31, 26.52, .43, .54, .48);
+      band(nostril, opening, "#be8442");
+      patch(opening, ink);
+      for (const [w,d] of [[7.55,21], [6.97,23], [6.5,25]]) patch(oval(4, w, -.19, d, .34, .39, .28), "#6f452a");
+      parts.push(tube({ rings: 5, segments: 5, path: t => ({ x: x + side * 1.58 * t ** 4, y: y - .63 - .68 * t + .43 * t * t, z: z + 28 + 10 * t }),
+        radius: t => .4 - .33 * t, colorFn: () => "#92283e" }));
     }
     return BL.heroBody.scaled(merge(...parts), .01);
   };
