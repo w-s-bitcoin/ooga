@@ -31,6 +31,7 @@
     }
     return geo;
   };
+  const axeScale = 0.71;
   const stoneAxeGeometry = (h, slim = false) => {
     const u = h / 16, pieces = [], thin = slim ? 0.75 : 1, head = slim ? 0.9 : 1, seat = 12.7;
     const wood = "#4a2b16", woodShade = "#2f1a0d", woodLight = "#68401f";
@@ -106,121 +107,167 @@
     pieces.push(leather);
     const axe = merge(...pieces);
     axe.stoneAxe = true;
-    axe.weaponLength = 20 * u;
+    for (let i = 1; i < axe.verts.length; i += 3) if (axe.verts[i] < 0) axe.verts[i] /= axeScale;
+    axe.weaponLength = (17 + 3 / axeScale) * u;
     return axe;
   };
-  const gold = "#ef9f24", sun = "#ffda69", bronze = "#9a4918", ink = "#241419";
-  const jade = "#108c8a", deep = "#103d49", hide = "#58301d", ivory = "#ffe3ae";
-  const coin = (g) => {
-    const H = BL.heroBody, F = H.FRONT;
-    const disk = (r, z) => Array.from({ length: 12 }, (_, i) => {
-      const a = i * Math.PI / 6;
-      return [Math.sin(a) * r, 1.21 + r * Math.cos(a), z];
-    });
-    H.slab(g, disk(1.37, 2.23), F, 0.46, 0.92, gold, bronze);
-    H.slab(g, disk(1.22, 2.69), F, 0.09, 0.92, sun, gold);
-    H.slab(g, disk(1.03, 2.78), F, 0.06, 0.93, deep, bronze);
-    const bar = (l, r, b, t) => H.poly(g, H.rect(l, r, 1.21 + b, 1.21 + t, 2.86), sun, F, 0.24);
-    for (const x of [-0.22, 0.22]) {
-      bar(x - 0.08, x + 0.08, 0.61, 0.84);
-      bar(x - 0.08, x + 0.08, -0.84, -0.61);
-    }
-    for (const y of [-0.52, 0, 0.52]) bar(-0.57, 0.39, y - 0.09, y + 0.09);
-    for (const y of [-0.43, 0.09]) {
-      bar(-0.39, -0.16, y, y + 0.34);
-      bar(0.28, 0.55, y, y + 0.34);
-    }
-  };
-  const sprig = (g) => {
-    const H = BL.heroBody, size = 0.66;
-    const rows = [[0, 0, 0, 0], [1.01, 1.07, 0.92, 0.19], [2.71, 1.75, 1.22, 0.47],
-      [4.09, 1.78, 0.73, 0.99], [5.37, 1.23, 0, 1.68]];
-    let last;
-    for (const [x, y, w, z] of rows) {
-      const p = (a, b) => [0.32 - (x + a * 0.19) * size, 8.04 + (y + a * 0.76) * size, -0.67 + (z - a * 0.68 + b) * size];
-      const row = [p(-w, 0), p(0, w * 0.24), p(w, 0)];
-      if (last) for (let j = 0; j < 2; j++) {
-        const patch = [last[j], last[j + 1], row[j + 1], row[j]];
-        if (last[0][0] === last[1][0]) patch.shift();
-        if (!w) patch.pop();
-        H.both(g, patch, j ? "#96d83e" : "#299d53", j ? "#308431" : "#176043");
+  const cream = "#fff2d1", H = BL.heroBody;
+  // Deepen the back of the fruit. The front surface still follows the face patches.
+  const depth = 5.84, depthScale = 0.94, rearScale = 1.48;
+  const centreShift = depth * (rearScale - 1) / 2;
+  const apple = (u) => {
+    const shell = geometry(), count = 32;
+    const rows = [
+      [-5.51, 0.92, 0.74, "#901124"], [-5.92, 2.71, 2.24, "#a61324"],
+      [-5.57, 4.34, 3.48], [-4.67, 5.58, 4.46],
+      [-3.28, 6.44, 5.14], [-1.68, 6.94, 5.53],
+      [0, 7.24, 5.74], [1.65, 7.35, depth],
+      [3, 7.12, 5.63], [4.26, 6.56, 5.16],
+      [5.19, 5.67, 4.43], [5.72, 4.47, 3.53],
+      [5.76, 3.24, 2.56, "#d92224"], [5.46, 1.96, 1.55, "#c21c26"],
+      [4.89, 0.78, 0.62, "#9d1820"], [4.46, 0.35, 0.31, "#881322"]
+    ];
+    rows.forEach(([y, w, d], i) => {
+      for (let j = 0; j < count; j++) {
+        const a = j * Math.PI * 2 / count, x = Math.sin(a), z = Math.cos(a);
+        const lobe = Math.cos(5 * a + 0.36), top = Math.max(0, y - 3) / 2.8;
+        const r = 1 + lobe * (top * 0.027 + Math.max(0, -y - 3) * 0.009);
+        const lift = top * (0.68 * x * x - 0.28 - 0.16 * lobe) + Math.max(0, -y - 4) * lobe * 0.09;
+        // Ease the crown and bottom dimples back over the centre of the widest ring.
+        const inset = Math.max(0, 1 - d / 4);
+        const dz = z * d * r * (z < 0 ? rearScale : 1) - centreShift * inset;
+        pushVert(shell, x * w * r, y + lift, dz);
       }
+      if (!i) return;
+      for (let j = 0; j < count; j++) {
+        const a = count * i + j, b = count * i + (j + 1) % count;
+        face(shell, [a - count, b - count, b, a], hexToRgb(rows[i - 1][3] || "#e2342d"));
+      }
+    });
+    face(shell, Array.from({ length: count }, (_, j) => count - 1 - j), hexToRgb("#8e1222"));
+    face(shell, Array.from({ length: count }, (_, j) => count * (rows.length - 1) + j), hexToRgb("#561d17"));
+    const front = (x, y) => {
+      let i = 3;
+      while (rows[i][0] < y) i++;
+      const a = rows[i - 1], b = rows[i], t = (y - a[0]) / (b[0] - a[0]);
+      const w = a[1] + (b[1] - a[1]) * t;
+      return (a[2] + (b[2] - a[2]) * t) * Math.sqrt(1 - x * x / (w * w));
+    };
+    const patch = (g, pts, lift, color, shine = 0) => H.poly(g, pts.map(([x, y]) => [x, y, front(x, y) + lift]), color, H.FRONT, shine);
+    const stroke = (g, path, lift, color) => {
+      let prev;
+      for (const [x, y, w] of path) {
+        const z = front(x, y) + lift;
+        const row = [[x, y + w, z - 0.09], [x, y + w * 0.54, z + w * 0.72], [x, y - w * 0.33, z + w], [x, y - w, z - 0.08]];
+        if (prev) for (let i = 0; i < 3; i++) H.poly(g, [prev[i], row[i], row[i + 1], prev[i + 1]], color, H.FRONT);
+        prev = row;
+      }
+    };
+    for (const s of [-1, 1]) {
+      const half = (points, lift, tone) => stroke(shell, points.map(([x, y, w]) => [x * s, y, w]), lift, tone);
+      half([[0.98, 2.02, 0.03], [1.14, 2.04, 0.26], [1.78, 2.12, 0.31], [2.6, 2.12, 0.29], [3.34, 1.98, 0.25], [4.05, 1.65, 0.16], [4.53, 1.21, 0.01]], 0.15, "#52251e");
+      half([[0.08, -0.89, 0.03], [0.23, -0.87, 0.23], [0.59, -0.91, 0.28], [1.12, -1.09, 0.27], [1.56, -1.36, 0.21], [1.84, -1.72, 0.02]], 0.19, "#632c1c");
+      half([[0, -1.26, 0.09], [0.51, -1.31, 0.11], [1.13, -1.48, 0.09], [1.58, -1.76, 0.01]], 0.17, "#48151b");
+      half([[0, -1.58, 0.19], [0.55, -1.62, 0.17], [1.14, -1.69, 0.12], [1.56, -1.78, 0.01]], 0.14, "#f45239");
+    }
+    H.loft(shell, [[-0.54, 0.5, 0.37, 0.25, 0, 5.94], [-0.32, 0.93, 0.57, 0.38, 0, 6.07],
+      [0.07, 0.87, 0.72, 0.39, 0, 6.09], [0.84, 0.52, 0.53, 0.28, 0, 5.96], [1.89, 0.33, 0.28, 0.13, 0, 5.68]],
+      ["#bc1c22", "#e53223", "#f23c27", "#ec3021"]);
+    patch(shell, [[-3.95, 3.68], [-3.77, 3.97], [-3.01, 4.3], [-2.72, 4.27], [-2.88, 4], [-3.69, 3.61]], 0.14, "#ffcfaa", 0.38);
+    patch(shell, [[-4.26, 3.34], [-4.11, 3.52], [-3.97, 3.43], [-4.12, 3.27]], 0.13, "#ff986d");
+    const stem = geometry();
+    H.loft(stem, [[4.24, 0.28, 0.29, 0.14], [5.83, 0.34, 0.33, 0.18, 0.05, -0.08],
+      [7.45, 0.63, 0.5, 0.31, -0.04, -0.18], [7.56, 0.55, 0.42, 0.21, -0.02, -0.18]], ["#334820", "#34582b", "#6e8839"]);
+    let last;
+    for (const [x, y, z, w] of [[0.1, 5.05, 0, 0.05], [1.19, 6.56, 0, 0.21], [2.11, 7.72, 0.08, 0.88], [3.38, 8.61, 0.24, 1.19], [4.91, 9.43, 0.5, 0.61], [6.42, 10.51, 0.58, 0.01]]) {
+      const row = [-1, 0, 1].map(a => [x - 0.58 * w * a, y + w * a * 0.77, z - w * (a * 0.62 + Math.abs(a) * 0.26)]);
+      if (last) for (let j = 0; j < 2; j++) H.both(stem, [last[j], last[j+1], row[j+1], row[j]], j ? "#65ad3b" : "#1c853d", j ? "#277341" : "#175535");
       last = row;
     }
-  };
-  const appleHead = (u) => {
-    const g = geometry(), H = BL.heroBody, F = H.FRONT;
-    const red = "#d52b24", crimson = "#941623", hair = "#32191b", chestnut = "#6c3723";
-    const crown = "#e6321c", rim = [7.12, 0.61, 0.58, 0.33, 0.05, -0.58];
-    H.loft(g, [rim, [7.05, 0.27, 0.26, 0.14, 0.05, -0.58]], crown, [false, true]);
-    for (const panel of g.faces) panel.i.reverse();
-    H.loft(g, [[0.05, 1.93, 1.84, 0.86], [1.04, 2.97, 2.86, 1.09, 0, -0.09],
-      [2.36, 3.44, 3.28, 0.74, 0, -0.3, [1.79, 1.77]], [4.23, 3.6, 3.28, 0.84, 0, -0.3, [1.83, 1.77]],
-      [5.41, 3.49, 3.21, 1.34, 0, -0.35], [6.34, 2.86, 2.67, 1.28, 0, -0.45],
-      [6.93, 1.91, 1.65, 0.87, 0, -0.48], rim],
-      [crimson, "#b22022", red, "#e73623", "#f04324", crown, crown], [true, false]);
-    H.loft(g, [[-2.49, 0.72, 0.82, 0.4, 0, 2.6], [-1.41, 2.17, 1.43, 0.67, 0, 2.79],
-      [-0.21, 2.95, 1.95, 0.96, 0, 2.46], [1.37, 3.24, 1.54, 0.7, 0, 2.18], [1.94, 2.53, 0.93, 0.56, 0, 2.41]], [ink, hair, "#46201c", ink]);
-    for (const side of [-1, 1]) {
-      const p = (x, y, z) => [x * side, y, z];
-      const brow = [[0.02, 3.33], [0.19, 4.08], [2.36, 4.89], [3.39, 4.52], [2.63, 3.97], [0.81, 3.23]];
-      H.slab(g, brow.map(([x, y]) => p(x, y, 2.36)), F, 1.35, 0.87, hair, "#29141a");
-      H.poly(g, [p(0.35, 3.95, 3.73), p(2.38, 4.7, 3.73), p(2.87, 4.52, 3.73)], chestnut, F);
-      const cheek = [p(0.72, 1.85, 2.56), p(1.63, 2.34, 2.92), p(2.82, 2.53, 2.83), p(3.53, 2.28, 1.76), p(2.96, 1.29, 1.85)];
-      const ridge = p(2.53, 1.99, 3.43);
-      for (let i = 0; i < cheek.length; i++) H.poly(g, [cheek[i], cheek[(i + 1) % cheek.length], ridge], i < 2 ? "#ee4324" : crimson, F);
-      const stripe = (y, z) => p(3.46 + (y - 2.36) * 0.16 / 1.87, y, z);
-      for (let i = 0; i < 3; i++) {
-        const y = 4.05 - i * 0.41;
-        H.poly(g, [stripe(y, 2.12), stripe(y - 0.24, 2.12), stripe(y - 0.79, -0.75)], ivory, [side, 0, 0]);
-      }
-      for (let i = 0; i < 3; i++) {
-        const x = 0.62 + i * 0.94, z = 4.24 - 0.27 * i;
-        const root = p(x, 1.3 + i * 0.11, 3.49), spine = p(x, -0.27, z + 0.48);
-        const end = p(x * 0.94, -2.56 + i * 0.63, z - 0.91);
-        for (const s of [-1, 1]) {
-          const edge = p(x + s * 0.72, 0.16, z - 0.05);
-          H.poly(g, [root, spine, edge], s > 0 ? chestnut : hair, F);
-          H.poly(g, [edge, spine, end], s > 0 ? "#52261d" : ink, F);
-        }
-      }
-      H.slab(g, [[0, 1.79], [0.59, 2.04], [1.53, 1.51], [2.09, 0.53], [0.47, 0.91]].map(([x, y]) => p(x, y, 3.36)), F, 1.17, 0.88, chestnut, hair);
-      H.loft(g, [[-0.61, 0.29, 0.33, 0.13, side * 1.83, 4.06], [0.03, 0.64, 0.67, 0.29, side * 2.01, 4.28],
-        [0.36, 0.62, 0.63, 0.28, side * 2.19, 4.43], [1, 0.5, 0.52, 0.25, side * 2.5, 4.54],
-        [1.94, 0.29, 0.32, 0.13, side * 2.84, 4.52], [2.86, 0.035, 0.04, 0.016, side * 2.88, 4.31]],
-        [bronze, gold, "#efc591", ivory, "#fff7d8"]);
-    }
-    sprig(g);
-    H.loft(g, [[-3.53, 0.11, 0.12, 0.05, 0, 3.43], [-3, 0.62, 0.5, 0.24, 0, 3.7],
-      [-2.67, 0.48, 0.45, 0.19, 0, 3.81], [-2.53, 0.62, 0.56, 0.21, 0, 3.81],
-      [-2.09, 0.67, 0.6, 0.28, 0, 3.87], [-1.94, 0.61, 0.55, 0.27, 0, 3.87],
-      [-0.79, 0.88, 0.68, 0.35, 0, 4.03]], [hair, chestnut, bronze, gold, sun, "#56291b"]);
-    H.noseBlock(g, H.rect(-1.09, 1.09, 1.66, 3.73, 2.94, 0.47), F, 1.67, "#bc1b19", crimson);
-    H.poly(g, [[-0.34, 5.53, 2.85], [0, 5.01, 3.02], [0.34, 5.53, 2.85], [0, 5.99, 2.53]], sun, F, 0.14);
-    const rings = 4, segments = 6;
-    const stalk = tube({ rings, segments, path: (t) => ({ x: 0.54 * t * t, y: 6.26 + 2.73 * t, z: -0.5 - 0.26 * t }), radius: (t) => 0.4 - 0.16 * t, colorFn: () => hide });
-    BL.models.face(stalk, Array.from({ length: segments }, (_, i) => rings * segments + i), hexToRgb("#995326"));
-    const face = (closed) => {
-      const eyes = geometry();
-      for (const side of [-1, 1]) {
-        const patch = (outline, z, color, glow) => H.poly(eyes, outline.map(([x, y]) => [side * x, y, z]), color, F, glow);
-        patch([[0.72, 3.41], [2.84, 4.01], [2.78, 2.61], [2.27, 2.29], [0.78, 2.52]], 3.04, closed ? crimson : ink);
+    const crown = BL.models.moved(stem, 0, 0, -centreShift * 0.92);
+    const eyes = (closed) => {
+      const g = geometry();
+      for (const s of [-1, 1]) {
+        const shape = (pts, lift, tone, glow) => patch(g, pts.map(([x, y]) => [x * s, y]), lift, tone, glow);
+        const lid = (points, lift, tone) => stroke(g, points.map(([x, y, w]) => [x * s, y, w]), lift, tone);
         if (closed) {
-          patch([[0.84, 2.89], [2.72, 3.1], [2.53, 2.89], [1.13, 2.74]], 3.09, ink);
+          lid([[1, 1.13, 0.01], [1.54, 0.87, 0.1], [2.4, 0.76, 0.11], [3.23, 0.82, 0.08], [3.82, 1, 0.01]], 0.1, "#671721");
           continue;
         }
-        patch([[0.85, 3.26], [2.67, 3.78], [2.58, 2.81], [2.07, 2.51], [0.94, 2.66]], 3.09, "#ffedcb");
-        patch(H.rect(1.05, 2.13, 2.54, 3.49, 0, 0.24), 3.13, "#ff8909", 0.53);
-        patch(H.rect(1.31, 1.9, 2.67, 3.43, 0, 0.1), 3.17, "#251019");
-        patch(H.rect(1.68, 1.93, 3.08, 3.34, 0), 3.19, "#fffde7", 0.85);
+        shape([[1.05, 1.61], [1.91, 1.61], [2.81, 1.45], [3.8, 0.99], [3.14, 0.71], [2.27, 0.64], [1.56, 0.81], [1.16, 1.12]], 0.15, "#fff9e6", 0.16);
+        shape([[1.46, 1.61], [2.65, 1.52], [2.58, 1.08], [2.33, 0.83], [1.97, 0.77], [1.6, 0.91], [1.4, 1.21]], 0.23, "#4c3024");
+        shape([[1.56, 1.58], [2.47, 1.52], [2.39, 1.15], [2.13, 0.95], [1.79, 0.98], [1.56, 1.21]], 0.28, "#19151a");
+        shape([[1.65, 1.36], [1.86, 1.43], [1.91, 1.25], [1.72, 1.2]], 0.32, "#fffdf1", 0.75);
+        lid([[0.97, 1.57, 0.02], [1.42, 1.62, 0.07], [2.31, 1.57, 0.07], [3.19, 1.33, 0.06], [3.93, 0.94, 0.02]], 0.29, "#871e1a");
       }
-      return H.scaled(merge(g, stalk, eyes), u);
+      const head = H.scaled(BL.models.moved(merge(shell, crown, g), 0, 1.85, 0), u);
+      for (let i = 2; i < head.verts.length; i += 3) head.verts[i] *= depthScale;
+      head.smooth = true;
+      return head;
     };
-    return { headOpen: face(false), headClosed: face(true) };
+    return { headOpen: eyes(false), headClosed: eyes(true) };
+  };
+  const stocking = (side, u) => {
+    const g = geometry(), black = "#28252a", sole = "#17131c";
+    H.loft(g, [[0.72, 1.01, 1, 0.56], [-2.82, 0.93, 0.98, 0.5], [-3.4, 0.92, 0.96, 0.52],
+      [-3.86, 0.9, 0.94, 0.5], [-5.1, 0.86, 0.88, 0.51], [-6.28, 0.81, 0.81, 0.44]], cream);
+    H.loft(g, [[-3.94, 0.9, 0.95, 0.48], [-4.04, 1.08, 1.1, 0.61], [-4.43, 1.09, 1.1, 0.61], [-4.54, 0.95, 0.96, 0.54]],
+      ["#fff8e1", "#f9ebca", "#ccbb96"]);
+    g.foot = g.faces.length;
+    H.loft(g, [[-7, 1.74, 1.82, 0.73, 0, 0.37], [-6.64, 1.82, 1.86, 0.86, 0, 0.37], [-6.49, 1.78, 1.84, 0.85, 0, 0.37],
+      [-5.69, 1.66, 1.69, 0.81, 0, 0.27], [-5.23, 1.34, 1.23, 0.66], [-5.02, 1.45, 1.28, 0.74], [-4.91, 1.37, 1.22, 0.67]],
+      [sole, "#554440", black, "#343033", sole, "#51464a"]);
+    g.toes = g.faces.length;
+    H.loft(g, [[-6.99, 1.62, 1.3, 0.72, 0, 2.62], [-6.64, 1.82, 1.48, 0.79, 0, 2.69], [-6.48, 1.84, 1.46, 0.76, 0, 2.68],
+      [-5.98, 1.81, 1.44, 0.79, 0, 2.69], [-5.51, 1.55, 1.22, 0.78, 0, 2.64], [-5.28, 1, 0.77, 0.51, 0, 2.54]],
+      [sole, "#574644", black, "#342f34", "#443f42"]);
+    H.poly(g, [[-0.86, -5.44, 3.22], [-0.19, -5.34, 3.26], [-0.04, -5.39, 3.48], [-0.82, -5.49, 3.47]], "#a1968a", [0, 1, 1]);
+    for (let i = 0; i < g.verts.length; i += 3) {
+      const x = g.verts[i], z = g.verts[i + 2], angle = side * 0.17 * Math.max(0, Math.min(1, -g.verts[i + 1] - 4.48));
+      g.verts[i] = x * Math.cos(angle) + z * Math.sin(angle);
+      g.verts[i + 2] = (z * Math.cos(angle) - x * Math.sin(angle)) * (angle ? 0.78 : 1);
+    }
+    return H.scaled(g, u);
+  };
+  const buildApple = (k) => {
+    const { parts, u } = k, body = BL.bodyFrameV2.build(k);
+    const limb = (rows, colors) => H.scaled(H.loft(geometry(), rows.map(([y, r, z]) => [y, r, r, 0.53 * r, 0, z]), colors), u);
+    body.torso = limb([[0.36, 1.73, 0], [2.52, 3.72, 0], [5.25, 4.93, 0], [7.4, 4.55, 0], [9, 2.4, 0]], "#c82222");
+    body.arm = body.armL = limb([[0.84, 0.46, -2.25], [0.58, 0.8, -2.17], [-0.12, 0.99, -2.04], [-2.41, 0.88, -1.48],
+      [-4.88, 0.86, -0.9], [-5.55, 0.48, -0.95]], cream);
+    const wrist = -body.elbow.length / u + 1.45;
+    body.forearm = body.forearmL = limb([[0.67, 0.47, 0], [0.17, 0.84, 0], [-0.6, 0.89, 0], [wrist + 0.55, 0.74, 0],
+      [wrist + 0.42, 1.17, 0], [wrist + 0.09, 1.27, 0], [wrist - 0.22, 1.12, 0], [wrist - 0.43, 0.92, 0]],
+      [cream, cream, cream, "#cabc9e", "#fff8dc", "#ecdeb9", cream]);
+    const glove = 1.08, armScale = 0.885;
+    for (const hand of [body.handL, body.handR]) H.scaled(hand, glove * body.armScale / armScale);
+    body.armScale = armScale;
+    body.elbow.walk = 0.94;
+    body.elbow.run = 1.39;
+    body.fist.palm *= glove;
+    body.fist.span *= glove;
+    for (let i = 0; i < body.fist.tip.length; i++) body.fist.tip[i] *= glove;
+    body.armX = 7.4 * u;
+    // Keep the leg pivots where seated knees clear the edge. Move the face and both
+    // arms together so the fruit's front and back are equidistant from the hips.
+    const hips = 0.68 * u, faceZ = hips + centreShift * depthScale * u;
+    parts.armR.position.z = parts.armL.position.z = faceZ + 2.42 * u;
+    body.armDrop = 1.45 * u;
+    body.back = (depth * rearScale * depthScale + 0.05) * u - faceZ;
+    body.legX = 1.57 * u;
+    const stride = 0.665;
+    k.u = stride * u;
+    body.leg = stocking(-1, k.u);
+    body.legL = stocking(1, k.u);
+    body.legExtra = 8 * stride - k.legH / u;
+    parts.legL.position.z = parts.legR.position.z = hips;
+    parts.head.position.y = 3.23 * u;
+    parts.head.position.z = faceZ;
+    return { ...body, ...apple(u) };
   };
   const python = (ride) => {
-    const path = ride ? [[-11, -12, 27], [-25, -11, 27], [-27, 10, 25], [-12, 30, 24], [21, 29, 28], [34, 48, 27], [36, 80, 10],
-      [31, 82, -18], [0, 79, -31], [-31, 78, -18], [-36, 74, 9], [-24, 60, 33]] :
+    const path = ride ? [[35, 18, -23], [42, 43, -17], [34, 61, -9], [17, 69, 18], [-13, 72, 27], [-33, 69, 8],
+      [-28, 70, -22], [-3, 70, -31], [23, 72, -24], [31, 78, -6], [17, 84, 14], [-17, 86, 24]] :
       [[12, 1, -108], [20, 3, -94], [10, 5, -80], [-21, 8, -71], [-33, 9, -46], [-4, 9, -26],
       [32, 9, -14], [31, 9, 13], [3, 9, 26], [-23, 10, 28], [-23, 38, 43], [-12, 46, 60]];
     const g = geometry(), points = [], [x, y, z] = path[11], parts = [g], sides = 16;
@@ -229,8 +276,6 @@
       points.push(path[i].map((v, k) => v + ((path[Math.max(0, i - 1)][k] - v) * (1 - t) ** 2 +
         (path[Math.min(11, i + 1)][k] - v) * t * t) / 2));
     }
-    // Keep the original 84 flexible rings. The rigid skull has fourteen sections
-    // from the neck flare to the nose, with a separate lip edge over the jaw.
     const skull = [[2, 7.7, 5.48], [4, 9.55, 5.52], [6.5, 11.61, 5.76], [9, 12.17, 6.12],
       [11, 11.95, 6.2], [13.5, 10.87, 6.02], [15.8, 9.81, 5.75], [17.4, 9.08, 5.52],
       [19, 8.2, 5.25], [21.6, 7.21, 4.78], [24.2, 6.62, 4.38], [26.5, 6.12, 4.14],
@@ -298,7 +343,6 @@
     face(g, Array.from({ length: sides }, (_, i) => sides - 1 - i), hexToRgb(ink));
     for (let i = 0; i < sides; i++) face(g, [end + i, end + (i + 1) % sides, tip], hexToRgb(i < 8 ? "#bb8445" : cream));
     for (const side of [-1, 1]) {
-      // 80 vertices of detail per side, keeping the original rig's total vertex count.
       const patch = (indices, color) => face(g, side > 0 ? indices : indices.reverse(), hexToRgb(color));
       const oval = (n, a, b, d, h, w, slope) => Array.from({ length: n }, (_, i) => {
         const phi = i * 2 * Math.PI / n, dy = h * Math.cos(phi), dz = w * Math.sin(phi);
@@ -330,53 +374,15 @@
     handle: "w-s-bitcoin",
     joined: 1788800916,
     lastCommit: 1788178261,
-    look: { frame: 2, skin: "#da854e", height: 1.22, portrait: { min: [-1, -2, 0], max: [7, 7, 8] }, stoneAxe: true, hairless: true },
+    look: { frame: 2, skin: cream, height: 0.96, stoneAxe: true, hairless: true },
     dress: {
       extras(k) {
         const pet = k.parts.dog = BL.scene.createNode({ geometry: python(false), position: { x: 1, y: -k.legH, z: 0 } });
         pet.skins = { neck: python(true) };
         BL.scene.addChild(k.root, pet);
       },
-      model(k) {
-        const body = BL.bodyFrameV2.build(k, { buckle: coin });
-        k.parts.head.position.y = 8.61 * k.u;
-        return { ...body, ...appleHead(0.87 * k.u) };
-      },
-      skull(k, v) {
-        const apple = k.color("#c8342a"), appleDk = k.color("#8f231b");
-        const appleJ = k.jit(apple, appleDk, 0.14);
-        v.fill(-1, 7, 0, 7, -1, 5, appleJ);
-        for (let x = -1; x <= 7; x++) {
-          for (let z = -1; z <= 5; z++) {
-            const rim = x === -1 || x === 7 || z === -1 || z === 5;
-            if (rim) v.del(x, 7, z);
-            if (x === -1 || x === 7 || z === -1) v.del(x, 0, z);
-          }
-        }
-        v.fill(1, 5, 0, 1, 6, 6, appleJ);
-        v.set(3, 8, 2, k.P.wood);
-        v.set(3, 9, 2, k.P.wood);
-        v.set(4, 9, 2, k.color("#4f8a3d"));
-        k.nose = [appleDk, apple];
-        return true;
-      },
-      club: (k) => ({ default: stoneAxeGeometry(k.h * 0.9, BL.models.STYLE === "R"), rest: { x: 0, y: Math.PI / 2, z: 0.24 }, carry: { x: 0, y: Math.PI / 2, z: 0.95 } }),
-      mark(k, v) {
-        const P = k.P;
-        for (let x = 0; x <= 6; x++) {
-          for (let y = 0; y <= 1; y++) {
-            v.set(x, y, 7, P.hair);
-            for (let z = 5; z <= 6; z++) if (v.get(x, y, z) === P.stubble) v.set(x, y, z, P.hair);
-          }
-        }
-        for (const x of [0, 6]) {
-          v.set(x, 0, 7, P.stubble);
-          v.set(x, 1, 7, P.stubble);
-          v.del(x, 0, 6);
-        }
-        v.set(1, 0, 7, P.white);
-        v.set(5, 0, 7, P.white);
-      }
+      model: buildApple,
+      club: (k) => ({ default: stoneAxeGeometry(k.h * axeScale, BL.models.STYLE === "R"), rest: { x: 0, y: Math.PI / 2, z: 0.24 }, carry: { x: 0, y: Math.PI / 2, z: 0.95 } })
     }
   });
 })();
