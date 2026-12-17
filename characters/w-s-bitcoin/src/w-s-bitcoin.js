@@ -118,7 +118,7 @@
   const apple = (u) => {
     const shell = geometry(), count = 32;
     const rows = [
-      [-5.51, 0.92, 0.74, "#901124"], [-5.92, 2.71, 2.24, "#a61324"],
+      [-6.04, 1.18, 0.94, "#c4292a"], [-5.9, 2.71, 2.24, "#cf2e29"],
       [-5.57, 4.34, 3.48], [-4.67, 5.58, 4.46],
       [-3.28, 6.44, 5.14], [-1.68, 6.94, 5.53],
       [0, 7.24, 5.74], [1.65, 7.35, depth],
@@ -132,7 +132,7 @@
         const a = j * Math.PI * 2 / count, x = Math.sin(a), z = Math.cos(a);
         const lobe = Math.cos(5 * a + 0.36), top = Math.max(0, y - 3) / 2.8;
         const r = 1 + lobe * (top * 0.027 + Math.max(0, -y - 3) * 0.009);
-        const lift = top * (0.68 * x * x - 0.28 - 0.16 * lobe) + Math.max(0, -y - 4) * lobe * 0.09;
+        const lift = top * (0.68 * x * x - 0.28 - 0.16 * lobe) + Math.max(0, -y - 4) * lobe * 0.025;
         // Ease the crown and bottom dimples back over the centre of the widest ring.
         const inset = Math.max(0, 1 - d / 4);
         const dz = z * d * r * (z < 0 ? rearScale : 1) - centreShift * inset;
@@ -144,7 +144,7 @@
         face(shell, [a - count, b - count, b, a], hexToRgb(rows[i - 1][3] || "#e2342d"));
       }
     });
-    face(shell, Array.from({ length: count }, (_, j) => count - 1 - j), hexToRgb("#8e1222"));
+    face(shell, Array.from({ length: count }, (_, j) => count - 1 - j), hexToRgb("#bd2728"));
     face(shell, Array.from({ length: count }, (_, j) => count * (rows.length - 1) + j), hexToRgb("#561d17"));
     const front = (x, y) => {
       let i = 3;
