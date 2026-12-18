@@ -168,7 +168,7 @@
       previous = row;
     }
     // Scatter small freckles on the actual triangles, clear of the eyelids.
-    const glossFaces = shell.faces.length;
+    const glossFaces = shell.faces.length, flecks = geometry();
     const vertex = i => shell.verts.slice(i * 3, i * 3 + 3);
     for (let i = 0; i < glossFaces; i++) {
       const ids = shell.faces[i].i;
@@ -183,11 +183,11 @@
       for (let k = 0; k < 5; k++) {
         const angle = k * 2 * Math.PI / 5;
         const h = size * Math.cos(angle), w = 1.22 * size * Math.sin(angle), d = -w * Math.sin(pitch);
-        ring.push(pushVert(shell, p[0] + lift * nx + h * Math.cos(yaw) + d * Math.sin(yaw),
+        ring.push(pushVert(flecks, p[0] + lift * nx + h * Math.cos(yaw) + d * Math.sin(yaw),
           p[1] + lift * ny + w * Math.cos(pitch), p[2] + lift * nz - h * Math.sin(yaw) + d * Math.cos(yaw)));
       }
       const gold = rand() ** 3;
-      face(shell, ring, [215 + Math.round(24 * gold), 59 + Math.round(72 * gold), 45 + Math.round(45 * gold)]);
+      face(flecks, ring, [215 + Math.round(24 * gold), 59 + Math.round(72 * gold), 45 + Math.round(45 * gold)]);
     }
     // Follow the same elliptical rings under the face. Only the upper
     // shoulders bend in height, above the tops of both brows.
@@ -364,6 +364,12 @@
     pushVert(portraitFrame, (min[0] - 0.5) * u, (min[1] + lift - 0.5) * u, z);
     pushVert(portraitFrame, (max[0] + 0.5) * u, (max[1] + lift + 0.5) * u, z);
     headNode.skins = { portraitFrame };
+    // Share the same flecks across both blink poses to leave room in the bake.
+    const spots = H.scaled(BL.models.moved(flecks, 0, lift, 0), u);
+    for (let i = 2; i < spots.verts.length; i += 3) spots.verts[i] *= depthScale;
+    for (const f of spots.faces) delete f.emissive;
+    spots.smooth = true;
+    BL.scene.addChild(headNode, BL.scene.createNode({ geometry: spots }));
     const stem = geometry();
     H.loft(stem, [[4.24, 0.28, 0.29, 0.14], [5.83, 0.34, 0.33, 0.18, 0.05, -0.08],
       [7.45, 0.63, 0.5, 0.31, -0.04, -0.18], [7.56, 0.55, 0.42, 0.21, -0.02, -0.18]], ["#334820", "#34582b", "#6e8839"]);
@@ -499,7 +505,6 @@
       [-0.33, 0.56, 0.47, 0.45, 1.38], [-0.05, 0.68, 0.52, 0.72, 1.26],
       [0.32, 0.69, 0.57, 0.94, 1.05], [0.67, 0.66, 0.58, 0.93, 0.73],
       [1, 0.57, 0.49, 0.78, 0.39], [1.21, 0.32, 0.28, 0.42, 0.16]], linen);
-    round(g, [[0.72, 1.05, 0.75], [1.14, 0.93, 0.76], [1.44, 0.74, 0.68], [1.71, 0.52, 0.5]], linen);
     if (side < 0) {
       for (let i = 0; i < g.verts.length; i += 3) g.verts[i] *= -1;
       for (const f of g.faces) f.i.reverse();
@@ -534,7 +539,6 @@
       prev = ring;
     }
     face(g, prev.reverse(), tone);
-    round(g, [[0.7, 1, 0.73], [1.13, 0.92, 0.74], [1.43, 0.75, 0.67], [1.7, 0.55, 0.51]], linen);
     round(g, [[-0.79, 0.23, 0.19, -0.08, 1.16], [-0.61, 0.47, 0.38, 0.1, 1.22],
       [-0.24, 0.68, 0.47, 0.49, 1.18], [0.12, 0.71, 0.55, 0.89, 1.03],
       [0.44, 0.61, 0.63, 1.02, 0.72], [0.81, 0.54, 0.53, 0.85, 0.43],
@@ -627,10 +631,67 @@
     }
     return H.scaled(g, u);
   };
+  const brain = u => {
+    const g = geometry(), pink = hexToRgb("#ee9799"), shade = hexToRgb("#ce707c");
+    // The smaller, ridged cerebellum nestles behind a curved brainstem.
+    for (const s of [-1, 1]) {
+      const rows = [];
+      for (let j = 0; j <= 12; j++) {
+        const a = (j + 1) * Math.PI / 14, r = Math.sin(a) * (j % 2 ? 0.89 : 1);
+        rows.push([0.95 - 1.18 * Math.cos(a), 1.34 * r, 1.38 * r, 1.22 * s, -2.21]);
+      }
+      round(g, rows, "#d67882", 14);
+    }
+    round(g, [[-1.49, 0.34, 0.31, 0, -1.07], [-1.35, 0.41, 0.38, 0, -1.04],
+      [-0.79, 0.48, 0.46, 0, -0.89], [-0.28, 0.62, 0.58, 0, -0.55],
+      [0.03, 0.89, 0.8, 0, -0.32], [0.39, 0.95, 0.85, 0, -0.31],
+      [0.81, 0.78, 0.72, 0, -0.42], [1.54, 0.9, 0.8, 0, -0.5]], "#f2af9f", 12);
+    // Sweep each hemisphere from the nape to the forehead. Bend the folds
+    // over the crown and cut a deeper groove above the temporal lobe.
+    const ridge = [0.16, 0.034, 0, 0, 0.034], steps = 40, arcs = 38;
+    for (const side of [-1, 1]) {
+      let prev;
+      for (let i = steps; i >= 0; i--) {
+        const row = [], a = Math.PI * i / steps, span = Math.sin(a), pole = i === steps || !i;
+        for (let j = 0; j <= arcs; j++) {
+          if (pole && j) { row.push(row[0]); continue; }
+          const b = Math.PI * j / arcs;
+          const bend = 0.12 * Math.sin(5 * b + 3 * a + side * 0.45) + 0.055 * Math.sin(7 * a - 3 * b);
+          const t = a + span * (bend + 0.062 * Math.sin(7 * b - a + side * 0.4));
+          const tilt = b + Math.sin(b) * (0.12 * Math.sin(4 * a + b) - 0.22 * Math.cos(a));
+          const temple = j === 21 ? 0.13 : Math.abs(j - 21) === 1 ? 0.032 : 0;
+          const fold = ridge[i % 5] * (0.71 + 0.29 * Math.cos(5 * b + 6 * a));
+          const r = 1 - span * (temple + fold + (j === 0 || j === arcs ? 0.14 : 0));
+          const width = Math.sin(t) * Math.sin(tilt);
+          const x = 0.018 + 4.35 * Math.pow(Math.max(0, width), 0.76) * r;
+          const y = 3.08 + 2.89 * r * Math.sin(t) * Math.cos(tilt) + 0.24 * Math.cos(t);
+          const z = -0.28 + 3.98 * r * Math.cos(t);
+          row.push(pushVert(g, side * x, y, z));
+        }
+        if (prev) for (let j = 0; j <= arcs; j++) {
+          const k = j === arcs ? 0 : j + 1;
+          const ids = [row[j], row[k], prev[k], prev[j]];
+          if (pole) ids.shift();
+          if (i === steps - 1) ids.pop();
+          const groove = i % 5 === 0 || i % 5 === 4 || j === 20 || j === 21 || j === arcs;
+          face(g, side > 0 ? ids : ids.reverse(), groove ? shade : pink);
+        }
+        prev = row;
+      }
+    }
+    for (const f of g.faces) delete f.emissive;
+    g.smooth = true;
+    return H.scaled(g, u);
+  };
   const buildApple = (k) => {
     const { parts, u } = k, body = BL.bodyFrameV2.build(k);
     const limb = (rows, colors) => H.scaled(H.loft(geometry(), rows.map(([y, r, z, x = 0]) => [y, r, r, 0.53 * r, x, z]), colors), u);
+    // The stride builder copies only referenced vertices into its other poses.
+    // Collapse each panel to its diagonal so the invisible rig keeps the same
+    // footprint and gear anchors even when the player changes outfits mid-step.
     body.torso = limb([[0.36, 1.4, 0], [2.52, 2.9, 0], [5.25, 3.48, 0.55], [7.4, 2.4, 0.55], [8, 1.3, 0.5]], "#c82222");
+    for (const f of body.torso.faces) f.i = [f.i[0], f.i[2], f.i[0]];
+    BL.scene.addChild(parts.head, BL.scene.createNode({ geometry: brain(u) }));
     // Centre the sleeve cap on the actual shoulder joint. Its radius stays
     // inside the peel on the inner side even when the arm swings overhead.
     const sleeve = side => limb([[0.89, 0.23, 0], [0.7, 0.64, 0], [0.38, 0.86, 0],
@@ -639,9 +700,11 @@
     body.arm = sleeve(-1);
     body.armL = sleeve(1);
     body.elbow.deltoid = 0;
-    const wrist = -body.elbow.length / u + 1.45;
-    body.forearm = body.forearmL = limb([[0.67, 0.47, 0], [0.17, 0.84, 0], [-0.6, 0.89, 0], [wrist + 0.55, 0.74, 0],
-      [wrist + 0.18, 0.73, 0], [wrist - 0.05, 0.67, 0], [wrist - 0.36, 0.53, 0]], linen);
+    // Keep the wrist on the forearm. Its tapered end sits inside the
+    // palm as the glove tilts around the handle.
+    const wrist = -body.elbow.length / u;
+    body.forearm = body.forearmL = limb([[0.67, 0.47, 0], [0.17, 0.84, 0], [-0.6, 0.89, 0], [wrist + 2, 0.74, 0],
+      [wrist + 1.52, 0.73, 0], [wrist + 1.08, 0.69, 0], [wrist + 0.74, 0.5, 0]], linen);
     const glove = 1.08, armScale = 0.885, handScale = glove * body.armScale / armScale;
     body.handL = closedHand(1, handScale * u);
     body.handR = closedHand(-1, handScale * u);
