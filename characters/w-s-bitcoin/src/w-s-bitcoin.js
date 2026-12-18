@@ -113,6 +113,7 @@
   };
   const cream = "#fff2d1", linen = "#aaa99d", H = BL.heroBody;
   const depth = 5.84, depthScale = 0.94, centreShift = 0.2;
+  const around = 120, bands = [8, 12, 8, 6, 8];
   const apple = (u, headNode) => {
     const shell = geometry(), rim = [];
     // Each control point gives the front outline (height, half-width)
@@ -126,11 +127,11 @@
     const base = [-5.065, 0, -5.065, 0], hip = [-3.66, 5.16, -3.66, 4.1];
     const belly = [1.87, 7.25, 1.87, 5.91], shoulder = [5.14, 6.17, 4.24, 4.71];
     const peak = [6.13, 3.66, 5.04, 2.35];
-    sweep(base, [-5.065, 2.43, -5.065, 1.78], [-4.59, 4.09, -4.59, 3.17], hip, 8);
-    sweep(hip, [-2.55, 6.45, -2.55, 5.21], [0.41, 7.25, 0.41, 6.22], belly, 12);
-    sweep(belly, [3.24, 7.25, 3.24, 5.62], [4.35, 6.88, 3.68, 5.29], shoulder, 8);
-    sweep(shoulder, [5.84, 5.54, 4.84, 4.09], [6.13, 4.66, 5.04, 3.33], peak, 6);
-    sweep(peak, [6.13, 2.2, 5.04, 1.36], [5.5, 0.9, 4.91, 0.57], [4.74, 0, 4.74, 0], 8);
+    sweep(base, [-5.065, 2.43, -5.065, 1.78], [-4.59, 4.09, -4.59, 3.17], hip, bands[0]);
+    sweep(hip, [-2.55, 6.45, -2.55, 5.21], [0.41, 7.25, 0.41, 6.22], belly, bands[1]);
+    sweep(belly, [3.24, 7.25, 3.24, 5.62], [4.35, 6.88, 3.68, 5.29], shoulder, bands[2]);
+    sweep(shoulder, [5.84, 5.54, 4.84, 4.09], [6.13, 4.66, 5.04, 3.33], peak, bands[3]);
+    sweep(peak, [6.13, 2.2, 5.04, 1.36], [5.5, 0.9, 4.91, 0.57], [4.74, 0, 4.74, 0], bands[4]);
 
     const rx = 7.25, ry = 5.69, ox = 0.14, oy = 0.43, radius = depth + centreShift;
     // Red blush, darker streaks and fine, warm lenticels belong to the peel.
@@ -147,7 +148,6 @@
     };
     // Wrap each pair of outlines in one continuous ring, with the same
     // shoulder curve front and back. Dip the crown only towards the stem.
-    const around = 120;
     let previous;
     for (let j = 0; j < rim.length; j++) {
       const [y, width, profileY, reach] = rim[j], row = [];
@@ -430,7 +430,6 @@
       // channel on the closed head to keep the two poses within bake size.
       if (closed) for (const f of head.faces) delete f.emissive;
       head.smooth = true;
-      head.glossFaces = glossFaces;
       return head;
     };
     return { headOpen: eyes(false), headClosed: eyes(true) };
@@ -785,7 +784,8 @@
     handle: "w-s-bitcoin",
     joined: 1788800916,
     lastCommit: 1788178261,
-    look: { frame: 2, skin: linen, height: 0.96, stoneAxe: true, hairless: true },
+    look: { frame: 2, skin: linen, height: 0.96, stoneAxe: true, hairless: true,
+      headGlossFaces: around * bands.reduce((sum, n) => sum + n, 0) },
     dress: {
       extras(k) {
         const pet = k.parts.dog = BL.scene.createNode({ geometry: python(false), position: { x: 1, y: -k.legH, z: 0 } });
