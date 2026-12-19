@@ -31,9 +31,10 @@
     }
     return geo;
   };
-  const axeScale = 0.71;
+  const axeScale = 0.71, shaft = 0.54;
   const stoneAxeGeometry = (h, slim = false) => {
     const u = h / 16, pieces = [], thin = slim ? 0.75 : 1, head = slim ? 0.9 : 1, seat = 12.7;
+    const flare = t => Math.max(0, Math.min(1, (t - 0.34) / 0.25));
     const wood = "#4a2b16", woodShade = "#2f1a0d", woodLight = "#68401f";
     const stone = "#68635a";
     const stoneChip = "#918a7c";
@@ -41,8 +42,17 @@
     pieces.push(
       tube({
         rings: 12, segments: 8,
-        path: (t) => ({ x: Math.sin(t * Math.PI) * (slim ? 0.15 : 0.7) * u, y: (-3 + t * 16.6) * u, z: Math.sin(t * Math.PI * 2) * 0.08 * u }),
-        radius: (t) => (1.08 + 0.16 * Math.cos(t * Math.PI * 2) + 0.16 * t) * thin * u,
+        // Keep the portion through the palm straight and centred on the
+        // wrist axis. Ease back to the original flared haft above the glove.
+        path: (t) => {
+          const bend = flare(t);
+          return { x: Math.sin(t * Math.PI) * (slim ? 0.15 : 0.7) * u * bend,
+            y: (-3 + t * 16.6) * u, z: Math.sin(t * Math.PI * 2) * 0.08 * u * bend };
+        },
+        radius: (t) => {
+          const mix = flare(t);
+          return ((1 - mix) * shaft / axeScale + mix * (1.08 + 0.16 * Math.cos(t * Math.PI * 2) + 0.16 * t) * thin) * u;
+        },
         colorFn: (t) => t < 0.22 ? woodShade : t > 0.72 ? wood : woodLight
       }),
       lathe({ profile: [[0, -3 * u], [1.45 * thin * u, -2.85 * u], [1.3 * thin * u, -2.3 * u], [1.15 * thin * u, -2.05 * u]], segments: 8, color: woodShade })
@@ -459,147 +469,154 @@
     }
     return prev;
   };
-  // Cross sections perpendicular to the handle. The creases between the three
-  // fingers fade into a single padded palm as they wrap around the grip.
-  const closedHand = (side, scale) => {
-    const g = geometry(), tone = hexToRgb(linen), fold = hexToRgb("#aaa497");
-    // Height, depth and strength of the finger relief, starting at the wrist.
-    const profile = [[1.36, 0, 0], [1.2, -0.8, 0], [0.73, -1.32, 0], [0.12, -1.54, 0],
-      [-0.45, -1.49, 0.19], [-0.95, -1.23, 0.52], [-1.32, -0.78, 0.9], [-1.48, -0.2, 1],
-      [-1.45, 0.43, 1], [-1.21, 0.99, 1], [-0.75, 1.37, 1], [-0.22, 1.46, 1],
-      [0.27, 1.35, 0.97], [0.53, 1.07, 0.6], [0.76, 0.9, 0.14], [1.12, 0.64, 0]];
-    const count = profile.length;
-    const join = (left, right, crease = false) => {
-      for (let j = 0; j < count; j++) {
-        const k = (j + 1) % count;
-        face(g, [left[j], right[j], right[k], left[k]], crease && j >= 6 && j < 13 ? fold : tone);
+  // The stock Ooga's finger spans, in sixteenths of height. Both hands share
+  // the same pattern. Local X runs along the shaft, with the thumb at +X
+  // before mirroring. The forearm enters from +Y, the fingertips curl to +Z.
+  const palmScale = 1.12, pitch = 0.936, gripSides = 12;
+  const digits = [[0.418, 2.01], [0.433, 2.16], [0.397, 1.81]];
+  const thumb = [[0.49, 0.58, 0.12, 0.55], [0.97, 0.24, 0.39, 0.465],
+    [1.27, -0.32, 0.6, 0.38], [1.235, -0.94, 0.76, 0.35]];
+  // Keep the chord between consecutive pads when bending them round the wood.
+  const bend = (p, q, r, s, across = 0) => {
+    const span2 = (p[0]-q[0])**2 + (p[1]-q[1])**2 + (p[2]-q[2])**2 - across**2;
+    return Math.acos(Math.max(-1, Math.min(1, (r*r + s*s - span2) / (2*r*s))));
+  };
+  const glove = (side, u, pose) => {
+    const g = geometry(), tone = hexToRgb(linen), open = pose === "open";
+    const contact = pose === "grip" ? (shaft - 0.02) / palmScale : 0.13;
+    const n = pose === "closed" ? 8 : gripSides, roots = [];
+    // Each ring follows the joint, from tip to root. The table gestures
+    // bend the seven twelve-point rings of each open digit in this order.
+    const ring = (x, y, z, w, depth, tilt) => Array.from({ length: n }, (_, j) => {
+      const a = j * Math.PI * 2 / n, d = depth * Math.cos(a);
+      return pushVert(g, x + w * Math.sin(a), y + d * Math.sin(tilt), z + d * Math.cos(tilt));
+    });
+    const join = (a, b) => {
+      for (let j = 0; j < a.length; j++) {
+        const k = (j + 1) % a.length;
+        face(g, [a[j], a[k], b[k], b[j]], tone);
       }
     };
-    const section = (x, inset, groove) => profile.map(([y, z, relief]) => {
-      const r = 1 - inset - relief * groove;
-      return pushVert(g, x, y * r, z * r);
-    });
-    // Distance across the glove, rounding at the sides and depth of the crease.
-    const half = [[0, 0, 0], [0.26, 0.005, 0.025], [0.41, 0.01, 0.085], [0.5, 0.015, 0.19],
-      [0.59, 0.02, 0.08], [0.77, 0.035, 0.01], [0.98, 0.055, 0],
-      [1.22, 0.09, 0.02], [1.4, 0.16, 0.04], [1.51, 0.28, 0.02], [1.56, 0.4, 0]];
-    let left, right, last = 0;
-    for (let i = 1 - half.length; i < half.length; i++) {
-      const [x, inset, groove] = half[Math.abs(i)];
-      const ring = section(Math.sign(i) * x, inset, groove);
-      if (right) join(right, ring, Math.max(last, groove) > 0.15);
-      else left = ring;
-      right = ring;
-      last = groove;
-    }
-    const bore = x => profile.map(([y, z]) => {
-      const r = 0.47 / Math.hypot(y, z);
-      return pushVert(g, x, y * r, z * r);
-    });
-    const a = bore(-1.47), b = bore(1.47);
-    join(right, b);
-    join(b, a);
-    join(a, left);
-    // The heel of the thumb starts inside the palm and folds over the index finger.
-    round(g, [[-0.71, 0.17, 0.15, 0.21, 1.33], [-0.6, 0.39, 0.35, 0.29, 1.39],
-      [-0.33, 0.56, 0.47, 0.45, 1.38], [-0.05, 0.68, 0.52, 0.72, 1.26],
-      [0.32, 0.69, 0.57, 0.94, 1.05], [0.67, 0.66, 0.58, 0.93, 0.73],
-      [1, 0.57, 0.49, 0.78, 0.39], [1.21, 0.32, 0.28, 0.42, 0.16]], linen);
-    if (side < 0) {
-      for (let i = 0; i < g.verts.length; i += 3) g.verts[i] *= -1;
-      for (const f of g.faces) f.i.reverse();
-    }
-    g.smooth = true;
-    return H.scaled(g, scale);
-  };
-  // A clenched glove has no handle channel. Run a single skin across the
-  // knuckles, with the middle finger leading and the pinky tucked higher.
-  const fist = (side, scale) => {
-    const g = geometry(), tone = hexToRgb(linen), crease = hexToRgb("#afa999");
-    // Wrist to back of hand, around the curled fingers and back to the palm.
-    const profile = [[1.32, -0.06, 0], [1.1, -0.73, 0], [0.5, -1.01, 0], [-0.28, -1.14, 0.3],
-      [-0.84, -1.16, 0.72], [-1.23, -0.99, 1], [-1.45, -0.58, 1], [-1.48, 0.04, 1],
-      [-1.35, 0.72, 1], [-1.12, 1.04, 1], [-0.74, 1.21, 1], [-0.23, 1.16, 1],
-      [0.08, 0.99, 0.82], [0.17, 0.72, 0.45], [0.48, 0.75, 0], [1.04, 0.6, 0]];
-    const sections = [[0, 1, 0], [0.25, 1, 0.025], [0.42, 1, 0.11], [0.5, 1, 0.24],
-      [0.58, 1, 0.1], [0.75, 1, 0.02], [1, 0.985, 0], [1.25, 0.95, 0.018],
-      [1.46, 0.85, 0.065], [1.56, 0.65, 0.1], [1.59, 0.36, 0.12]];
-    let prev;
-    for (let i = 1 - sections.length; i < sections.length; i++) {
-      const [u, size, fold] = sections[Math.abs(i)], x = Math.sign(i) * u;
-      const ring = profile.map(([y, z, curl]) => {
-        const r = size - fold * curl, lift = (x < 0 ? 0.18 : 0.07) * u * curl;
-        return pushVert(g, x * (1 - 0.32 * Math.max(0, y)), y * r + lift, z * r);
-      });
-      if (prev) for (let j = 0; j < ring.length; j++) {
-        const k = (j + 1) % ring.length;
-        face(g, [prev[j], ring[j], ring[k], prev[k]], fold > 0.13 && profile[j][2] === 1 ? crease : tone);
+    const digit = path => {
+      let prior;
+      for (let i = path.length - 1; i >= 0; i--) {
+        const row = ring(...path[i]);
+        if (prior) join(prior, row);
+        else face(g, row.slice().reverse(), tone);
+        prior = row;
       }
-      else face(g, ring, tone);
-      prev = ring;
+      return prior;
+    };
+    const split = open ? 0 : 4, spread = open ? 0 : (pose === "grip" ? 0.78 : 1.52);
+    for (let j = 2; j >= 0; j--) {
+      const [r, len] = digits[j], x = (1-j) * pitch, curl = 0.42 + 0.14*j, back = 0.22;
+      const points = [[x, -0.68, -back], [x, -0.49*len, 0.054-back], [x*1.032, -0.64*len, 0.058-back],
+        [x*1.04, -0.79*len, -0.035], [x*1.03-0.03, -0.91*len, curl*0.41], [x-0.075, -len, curl]];
+      let angle = -0.6, radius = contact + r;
+      const pads = [pitch/2, r, r, r, r*0.97, r*0.92];
+      const path = points.map(([a, y, z], i) => {
+        const pad = pads[i];
+        // The glove padding spreads sideways when pressed against the shaft.
+        const width = i ? Math.min(pitch/2, pad * (open ? 1.04 : 1.15)) : pitch/2;
+        if (open) return [a, y, z, width, i ? pad : 0.46, i < 3 ? 0 : (i-2) * 0.19];
+        const next = contact + r - (i === 5 ? 0.022 : 0);
+        if (i) angle += bend(points[i-1], points[i], radius, next);
+        radius = next;
+        return [x, -radius*Math.sin(angle), -radius*Math.cos(angle), width, pad, angle];
+      });
+      const [a, y, z,,, tilt] = path[5];
+      const cap = (t, w) => [a, y-r*t*Math.cos(tilt), z+r*t*Math.sin(tilt), r*w, r*w, tilt];
+      if (!open) path.push(cap(0.58, 0.76));
+      path.push(cap(0.87, 0.37));
+      // The back of a curled glove is one continuous surface right up to
+      // the finger pads. Only the ends separate to wrap around the handle.
+      if (!open) {
+        const mid = contact + 0.425;
+        path[split] = [x, -mid*Math.sin(spread), -mid*Math.cos(spread), pitch/2, 0.425, spread];
+      }
+      roots.push(digit(path.slice(split)));
     }
-    face(g, prev.reverse(), tone);
-    round(g, [[-0.79, 0.23, 0.19, -0.08, 1.16], [-0.61, 0.47, 0.38, 0.1, 1.22],
-      [-0.24, 0.68, 0.47, 0.49, 1.18], [0.12, 0.71, 0.55, 0.89, 1.03],
-      [0.44, 0.61, 0.63, 1.02, 0.72], [0.81, 0.54, 0.53, 0.85, 0.43],
-      [1.08, 0.3, 0.31, 0.61, 0.29]], linen);
-    if (side < 0) {
-      for (let i = 0; i < g.verts.length; i += 3) g.verts[i] *= -1;
-      for (const f of g.faces) f.i.reverse();
-    }
-    g.smooth = true;
-    return H.scaled(g, scale);
-  };
-  const openHand = (side, scale) => {
-    const g = geometry(), roots = [], tone = hexToRgb(linen);
-    // Three padded fingers and a separate thumb. The tips curl gently into the palm.
-    for (const [x, length, r, curl] of [[-1.04, 2.42, 0.51, 0.76], [0, 2.75, 0.55, 0.63], [1.04, 2.51, 0.53, 0.47]]) {
-      const ring = (t, size) => [-0.78 - (length - 0.78) * t, r * size, r * size * (1.22 - 0.22 * t),
-        x * (1 + 0.18 * t), curl * t * t];
-      roots.push(round(g, [ring(1, 0.22), ring(0.97, 0.63), ring(0.91, 0.87), ring(0.81, 0.98),
-        ring(0.56, 1), ring(0.25, 1.03), [-0.78, 0.52, 0.64, x, 0]], linen, 12, false));
-    }
-    // Join the front and back halves of the knuckles into a single glove.
+    // Weld adjacent roots into one palm. Preserve the winding and the open
+    // glove's vertex order for the game's seated gestures.
+    const quarter = n/4;
     let rim = [];
-    for (const r of roots) rim.push(r[9], r[10], r[11], r[0], r[1], r[2]);
-    for (let i = roots.length - 1; i >= 0; i--) {
-      const r = roots[i];
-      rim.push(r[3], r[4], r[5], r[6], r[7], r[8]);
+    for (const row of roots) for (let j = -quarter; j < quarter; j++) rim.push(row[(j+n)%n]);
+    for (const row of roots.slice().reverse()) for (let j = quarter; j < n-quarter; j++) rim.push(row[j]);
+    // Ease the webs into a single rounded palm without ridges at the
+    // finger bases. Keep the original twelve-point open rings for gestures.
+    const middle = open ? -0.22 : -contact - 0.425;
+    for (const row of roots) for (let j = 0; j < n; j++) {
+      const i = row[j] * 3, x = g.verts[i] / (pitch * 1.5);
+      const curve = Math.sqrt(Math.max(0, 1 - x**4));
+      const d = Math.cos(j * 2 * Math.PI / n);
+      const back = j >= quarter && j <= n-quarter;
+      const depth = middle + (open ? 0.46 : 0.425) * (back ? -curve * 0.9 + d * 0.1 : d);
+      g.verts[i+1] = open ? -0.68 : depth * Math.sin(spread);
+      g.verts[i+2] = depth * Math.cos(spread);
     }
-    for (const [y, w, d] of [[-0.36, 1.67, 0.81], [0.19, 1.65, 0.94], [0.78, 1.39, 0.93], [1.32, 0.86, 0.79], [1.62, 0.56, 0.55]]) {
-      const ring = rim.map((_, j) => {
-        const across = 2 * j / rim.length - 1, a = Math.PI * (across + 0.5), t = Math.min(1, y + 0.42);
-        const x = (1 - t) * (1 - 2 * Math.abs(across)) + t * Math.sin(a);
-        return pushVert(g, w * x, y, d * Math.sign(Math.cos(a)) * Math.sqrt((1 - x * x) * (1 + (1 - t) * x * x)));
-      });
-      for (let j = 0; j < rim.length; j++) {
-        const k = (j + 1) % rim.length;
-        face(g, [rim[j], rim[k], ring[k], ring[j]], tone);
+    const palm = open ? [[-0.34, -0.11, 1.39, 0.58, 0], [0.09, 0, 1.32, 0.66, 0],
+      [0.5, 0, 1.07, 0.7, 0], [0.92, 0, 0.73, 0.61, 0], [1.26, 0, 0.48, 0.46, 0]]
+      : [[0.85, -0.58, 1.4, 0.56, -0.98], [1.02, -0.34, 1.32, 0.61, -1.2],
+        [1.06, -0.08, 1.08, 0.62, -1.46], [1.02, 0.19, 0.82, 0.55, -1.78],
+        [0.87, 0.49, 0.6, 0.42, -2.07]];
+    if (!open) {
+      const mid = contact + 0.425;
+      for (let j = 0; j < split; j++) {
+        const a = -0.63 + (spread + 0.63) * j / split;
+        palm.unshift([-mid*Math.sin(a), -mid*Math.cos(a), 1.41, 0.43, a]);
       }
-      rim = ring;
+    }
+    for (const [y, z, w, d, tilt] of palm) {
+      const row = rim.map((_, j) => {
+        const a = j * 2 * Math.PI / rim.length - Math.PI/2;
+        const thick = Math.cos(a) * d;
+        return pushVert(g, w*Math.sin(a), y+thick*Math.sin(tilt), z+thick*Math.cos(tilt));
+      });
+      join(rim, row);
+      rim = row;
     }
     face(g, rim, tone);
-    round(g, [[-1.18, 0.15, 0.14, 1.87, 1.01], [-1.09, 0.34, 0.31, 1.89, 0.97],
-      [-0.84, 0.45, 0.41, 1.9, 0.91], [-0.39, 0.49, 0.46, 1.8, 0.8],
-      [0.15, 0.66, 0.61, 1.37, 0.52], [0.64, 0.62, 0.57, 0.99, 0.34], [1.04, 0.32, 0.29, 0.64, 0.19]], linen);
-    // Neighbouring root rings meet at the same point. Share its normal
-    // across the web so spreading the fingers leaves no shading seam.
     for (const f of g.faces) for (let i = 0; i < f.i.length; i++) {
-      if (f.i[i] === roots[2][9]) f.i[i] = roots[1][3];
-      if (f.i[i] === roots[1][9]) f.i[i] = roots[0][3];
+      if (f.i[i] === roots[2][n-quarter]) f.i[i] = roots[1][quarter];
+      if (f.i[i] === roots[1][n-quarter]) f.i[i] = roots[0][quarter];
     }
-    // The rig turns +z inward. Let the back of the glove turn a little toward the viewer.
+    // The thumb crosses from the other side. Its heel overlaps the palm.
+    const path = [];
+    let angle = Math.atan2(0.5, 0.82), radius = Math.hypot(0.82, 0.5);
+    for (let i = 0; i < thumb.length; i++) {
+      let [x, y, z, r] = thumb[i], tilt = 0;
+      if (!open) {
+        x = [0.43, 0.82, 0.89, 0.73][i];
+        if (i > 1) {
+          const next = contact + r + 0.05;
+          angle -= bend(thumb[i-1], thumb[i], radius, next, x-path.at(-1)[0]);
+          radius = next;
+        }
+        y = i ? radius*Math.sin(angle) : 1.07;
+        z = i ? radius*Math.cos(angle) : 0.29;
+        tilt = angle;
+      }
+      if (i === 1 || i === 3) {
+        const last = path.at(-1);
+        path.push([(last[0]+x)/2, (last[1]+y)/2, (last[2]+z)/2, r, r, (last[5]+tilt)/2]);
+      }
+      path.push([x, y, z, r, r, tilt]);
+    }
+    const [x, y, z, r,, tilt] = path.at(-1);
+    path.push([x-0.06, y-0.78*r*Math.cos(tilt), z+0.78*r*Math.sin(tilt), r*0.44, r*0.44, tilt]);
+    face(g, digit(path), tone);
     const c = Math.cos(0.82), s = Math.sin(0.82);
     for (let i = 0; i < g.verts.length; i += 3) {
-      const x = g.verts[i], z = g.verts[i + 2];
-      // Seat the open glove higher on the wrist so the hanging fingertips clear the ground.
-      g.verts[i + 1] += 0.55;
-      g.verts[i] = side * (x * c - z * s);
-      g.verts[i + 2] = x * s + z * c;
+      const x = g.verts[i], z = g.verts[i+2];
+      g.verts[i] = side * (open ? x*c-z*s : x);
+      if (open) {
+        g.verts[i+1] += 0.49;
+        g.verts[i+2] = x*s+z*c;
+      }
     }
     if (side < 0) for (const f of g.faces) f.i.reverse();
     g.smooth = true;
-    return H.scaled(g, scale);
+    return H.scaled(g, u);
   };
   const stocking = (side, u) => {
     const g = geometry(), black = "#242127", sole = "#16131a";
@@ -705,20 +722,27 @@
     const wrist = -body.elbow.length / u;
     body.forearm = body.forearmL = limb([[0.67, 0.47, 0], [0.17, 0.84, 0], [-0.6, 0.89, 0], [wrist + 2, 0.74, 0],
       [wrist + 1.52, 0.73, 0], [wrist + 1.08, 0.69, 0], [wrist + 0.74, 0.5, 0]], linen);
-    const glove = 1.08, armScale = 0.885, handScale = glove * body.armScale / armScale;
-    body.handL = closedHand(1, handScale * u);
-    body.handR = closedHand(-1, handScale * u);
-    for (const [side, fingers, hand] of [[1, parts.fingersL, body.handL], [-1, parts.fingersR, body.handR]]) {
-      // The table gestures flex the same openHand rings from this rest pose.
-      const open = openHand(side, handScale * u);
-      fingers.skins = { fist: hand, closed: fist(side, handScale * u), open, table: open };
-    }
-    body.armScale = armScale;
+    body.armScale = 0.885;
     body.elbow.walk = 0.94;
     body.elbow.run = 1.39;
-    body.fist.palm *= glove;
-    body.fist.span *= glove;
-    for (let i = 0; i < body.fist.tip.length; i++) body.fist.tip[i] *= glove;
+    const size = palmScale * u / body.armScale;
+    for (const [side, fingers] of [[1, parts.fingersL], [-1, parts.fingersR]]) {
+      const grip = glove(side, size, "grip"), open = glove(side, size, "open");
+      if (side === 1) body.handL = grip;
+      else body.handR = grip;
+      fingers.skins = { fist: grip, closed: glove(side, size, "closed"), open, table: open };
+    }
+    // Grip measurements are in body units, after the arm scale. Use the
+    // outline of the opposing thumb instead of the stock body's thumb.
+    const v = body.handR.verts;
+    body.fist.palm = body.fist.span = 0;
+    const ring = gripSides * 3, start = v.length - 7 * ring;
+    for (let i = 0; i < v.length; i += 3) {
+      body.fist.span = Math.max(body.fist.span, -v[i] * body.armScale);
+      if (i < start) body.fist.palm = Math.max(body.fist.palm, v[i+2] * body.armScale);
+    }
+    body.fist.tip = [];
+    for (let i = start; i < v.length; i += ring) body.fist.tip.push(v[i+2] * body.armScale, v[i+1] * body.armScale);
     body.armX = 6.93 * u;
     // Keep the leg pivots where seated knees clear the edge. Move the face and both
     // arms together so the fruit's front and back are equidistant from the hips.
