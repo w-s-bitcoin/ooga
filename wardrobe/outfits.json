@@ -5,14 +5,7 @@
       "name": "Everyday",
       "selection": null,
       "size": 100,
-      "wardrobe": {
-        "pet": {
-          "item": "custom",
-          "version": null,
-          "size": 100,
-          "species": "crocodile"
-        }
-      }
+      "wardrobe": null
     },
     {
       "name": "Straw hat",
@@ -21,14 +14,7 @@
         "version": "c6f85793cc6314e8e0ca023c21ebb925060400ed3b4bc499694c32daa050e8eb"
       },
       "size": 100,
-      "wardrobe": {
-        "pet": {
-          "item": "custom",
-          "version": null,
-          "size": 100,
-          "species": "crocodile"
-        }
-      }
+      "wardrobe": null
     }
   ]
 }
