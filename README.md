@@ -5,7 +5,12 @@ My character for [Ooga Booga Land](https://oogabooga.land). The island reads the
 - [ooga.json](ooga.json) lists my handle using standard 2.
 - [character/w-s-bitcoin/character.json](character/w-s-bitcoin/character.json) is the baked character the game reads.
 - [character/w-s-bitcoin/src/w-s-bitcoin.js](character/w-s-bitcoin/src/w-s-bitcoin.js) is the editable source.
+- [My outfits](wardrobe/outfits.json) holds my Studio presets. Everyday keeps the original headwear and my crocodile. Straw hat adds a fitted hat.
 - [main-room/](main-room/) is reserved for a future room.
+
+## Wearing an outfit
+
+Open [my Studio](https://oogabooga.land/?scene=studio&character=w-s-bitcoin), choose **My outfits**, then **Save my look** to wear the preview. **Save as a new outfit** adds a public preset without changing what I wear. The island ghost follows my saved look.
 
 ## Changing my character
 

@@ -1,4 +1,7 @@
 {
   "standard": 2,
-  "characters": ["w-s-bitcoin"]
+  "characters": [
+    "w-s-bitcoin"
+  ],
+  "wardrobe": true
 }
