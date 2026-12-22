@@ -76,7 +76,7 @@
         }
         return { points, faces };
       });
-      const sides = 20, step = Math.PI * 2 / sides;
+      const sides = 14, step = Math.PI * 2 / sides;
       const around = Array.from({ length: sides }, (_, i) => [Math.cos(i * step), Math.sin(i * step)]);
       const rim = (offset) => {
         const support = Array(sides).fill(-Infinity);
@@ -119,13 +119,21 @@
     axe.stoneAxe = true;
     for (let i = 1; i < axe.verts.length; i += 3) if (axe.verts[i] < 0) axe.verts[i] /= axeScale;
     axe.weaponLength = (17 + 3 / axeScale) * u;
-    return axe;
+    return settle(axe);
+  };
+  // Positions to an eighth of a millimetre, and no empty glow channel: both only cost download.
+  const settle = (g, glows = false) => {
+    for (let i = 0; i < g.verts.length; i++) g.verts[i] = Math.round(g.verts[i] * 8192) / 8192;
+    if (!glows) for (const f of g.faces) delete f.emissive;
+    return g;
   };
   const cream = "#fff2d1", linen = "#aaa99d", H = BL.heroBody;
   const depth = 5.84, depthScale = 0.94, centreShift = 0.2;
-  const around = 120, bands = [8, 12, 8, 6, 8];
+  const around = 84, bands = [8, 12, 8, 6, 8];
+  // The outline's rings the peel is built from: enough to follow its curve. The features sit on the same rings.
+  const rings = [0, 2, 4, 6, 8, 10, 12, 15, 17, 19, 20, 21, 22, 23, 24, 25, 27, 29, 30, 32, 34, 36, 38, 40, 42];
   const apple = (u, headNode) => {
-    const shell = geometry(), rim = [];
+    const shell = geometry(), features = geometry(), rim = [];
     // Each control point gives the front outline (height, half-width)
     // followed by the side profile (height, depth), from base to stem.
     const sweep = (a, b, c, end, steps) => {
@@ -144,7 +152,7 @@
     sweep(peak, [6.13, 2.2, 5.04, 1.36], [5.5, 0.9, 4.91, 0.57], [4.74, 0, 4.74, 0], bands[4]);
 
     const rx = 7.25, ry = 5.69, ox = 0.14, oy = 0.43, radius = depth + centreShift;
-    // Red blush, darker streaks and fine, warm lenticels belong to the peel.
+    // Red blush and darker streaks belong to the peel.
     // All pigment is lit by the scene. No painted reflections or emission.
     let seed = 0x165be2;
     const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -159,8 +167,8 @@
     // Wrap each pair of outlines in one continuous ring, with the same
     // shoulder curve front and back. Dip the crown only towards the stem.
     let previous;
-    for (let j = 0; j < rim.length; j++) {
-      const [y, width, profileY, reach] = rim[j], row = [];
+    for (let j = 0; j < rings.length; j++) {
+      const [y, width, profileY, reach] = rim[rings[j]], row = [];
       const centre = ox + 0.17 * Math.max(0, y - 3.5) / 2.63;
       const skew = 0.08 * Math.max(0, (y - 3.3) / 2.83) ** 2 * Math.min(1, width / 2);
       for (let i = 0; i < around; i++) {
@@ -171,40 +179,18 @@
       if (previous) for (let i = 0; i < around; i++) {
         const k = (i + 1) % around, ids = [previous[i], previous[k], row[k], row[i]];
         if (j === 1) ids.shift();
-        if (j === rim.length - 1) ids.pop();
+        if (j === rings.length - 1) ids.pop();
         const b = ids[0] * 3;
         face(shell, ids, skin(shell.verts[b], shell.verts[b + 1], shell.verts[b + 2]));
       }
       previous = row;
     }
-    // Scatter small freckles on the actual triangles, clear of the eyelids.
-    const glossFaces = shell.faces.length, flecks = geometry();
-    const vertex = i => shell.verts.slice(i * 3, i * 3 + 3);
-    for (let i = 0; i < glossFaces; i++) {
-      const ids = shell.faces[i].i;
-      if (ids.length !== 4 || rand() > 0.23) continue;
-      const a = vertex(ids[0]), b = vertex(ids[2]), c = vertex(ids[rand() < 0.5 ? 1 : 3]);
-      const t = 0.18 + 0.48 * rand(), v = 0.12 + (0.75 - t) * rand();
-      const p = a.map((x, j) => x + t * (b[j] - x) + v * (c[j] - x));
-      const nx = (p[0] - ox) / (rx * rx), ny = (p[1] - oy) / (ry * ry), nz = (p[2] + centreShift) / (radius * radius);
-      const size = 0.013 + 0.028 * rand() ** 2, lift = 0.007 / Math.hypot(nx, ny, nz);
-      const yaw = Math.atan2(nx, nz), pitch = Math.atan2(ny, Math.hypot(nx, nz));
-      const ring = [];
-      for (let k = 0; k < 5; k++) {
-        const angle = k * 2 * Math.PI / 5;
-        const h = size * Math.cos(angle), w = 1.22 * size * Math.sin(angle), d = -w * Math.sin(pitch);
-        ring.push(pushVert(flecks, p[0] + lift * nx + h * Math.cos(yaw) + d * Math.sin(yaw),
-          p[1] + lift * ny + w * Math.cos(pitch), p[2] + lift * nz - h * Math.sin(yaw) + d * Math.cos(yaw)));
-      }
-      const gold = rand() ** 3;
-      face(flecks, ring, [215 + Math.round(24 * gold), 59 + Math.round(72 * gold), 45 + Math.round(45 * gold)]);
-    }
     // Follow the same elliptical rings under the face. Only the upper
     // shoulders bend in height, above the tops of both brows.
     const front = (x, y) => {
       let j = 1;
-      while (rim[j][0] < y) j++;
-      const a = rim[j - 1], b = rim[j], t = (y - a[0]) / (b[0] - a[0]);
+      while (rim[rings[j]][0] < y) j++;
+      const a = rim[rings[j - 1]], b = rim[rings[j]], t = (y - a[0]) / (b[0] - a[0]);
       const w = a[1] + (b[1] - a[1]) * t, d = a[3] + (b[3] - a[3]) * t;
       return d * Math.sqrt(1 - ((x - ox) / w) ** 2) - centreShift;
     };
@@ -256,7 +242,7 @@
       const outline = upper.concat(lower.reverse());
       seat(g, forward ? outline.reverse() : outline, color);
     };
-    const brow = (upper, lower) => ribbon(shell, curve(upper), curve(lower), 0.055, "#542920", 0, 0.11);
+    const brow = (upper, lower) => ribbon(features, curve(upper), curve(lower), 0.055, "#542920", 0, 0.11);
     brow([[583, 901], [670, 810], [630, 803], [753, 804], [888, 777], [888, 831]],
       [[583, 901], [697, 850], [762, 833], [717, 831], [888, 865], [888, 831]]);
     brow([[1350, 912], [1339, 822], [1231, 779], [1192, 824], [1061, 782], [1061, 839]],
@@ -264,11 +250,11 @@
     // Model the lower face in the portrait's coordinates. Share vertices across
     // the relief so the bridge, lips and hair stay round in grazing light.
     const relief = (cols, rows, point, pigment, wide = false) => {
-      const stride = cols + 1, start = shell.verts.length / 3;
+      const stride = cols + 1, start = features.verts.length / 3;
       for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
         const [x, y, h] = point(i / cols, j / rows);
-        const k = pushVert(shell, ...onFace([x, y], h));
-        if (i && j) face(shell, [k - stride - 1, k - 1, k, k - stride], pigment((i - 0.5) / cols, (j - 0.5) / rows));
+        const k = pushVert(features, ...onFace([x, y], h));
+        if (i && j) face(features, [k - stride - 1, k - 1, k, k - stride], pigment((i - 0.5) / cols, (j - 0.5) / rows));
       }
       // The ends of the lips, the cheek folds and the spots converge to
       // single points. Only the nose and the two tufts have wide ends.
@@ -277,7 +263,7 @@
       if (wide) for (let j = 1; j < rows; j++) edge.push(start + j * stride);
       for (let i = wide ? 0 : 1; i <= (wide ? cols : cols - 1); i++) edge.push(start + rows * stride + i);
       if (wide) for (let j = rows - 1; j > 0; j--) edge.push(start + j * stride + cols);
-      seat(shell, edge, pigment(0.5, 0));
+      seat(features, edge, pigment(0.5, 0));
     };
     // A low bridge broadens into two wings. The nostrils sit in the underside
     // at (935, 1029) and (1021, 1029), just above the part in the mustache.
@@ -294,7 +280,7 @@
       const x = 978 + (t - 0.5) * 182, y = 1086 - 247 * (1 - v) ** 1.6;
       return [x, y, nose(x, y)];
     };
-    relief(36, 32, nosePoint, (t, v) => {
+    relief(24, 20, nosePoint, (t, v) => {
       const [x, y, h] = nosePoint(t, v), warmth = Math.min(1, Math.max(0, h * 2.6));
       return [Math.round(192 + 22 * warmth), Math.round(34 + 21 * warmth), Math.round(32 + 3 * warmth)];
     }, true);
@@ -309,7 +295,7 @@
     // A shallow fold on each cheek, tapering away before the nose. The
     // softer shadow below the lid follows each eye even during a blink.
     const underEye = (x0, x1, y0, y1, bow, drop) => {
-      relief(24, 8, (t, v) => {
+      relief(14, 6, (t, v) => {
         const w = 4 * t * (1 - t), arc = w * (bow + drop * v);
         const y = y0 + (y1 - y0) * t + arc;
         const rise = 0.007 * w * Math.sin(Math.PI * v) ** 2;
@@ -341,7 +327,7 @@
       const rise = (upper ? 0.032 : 0.068) * w * Math.sin(Math.PI * f);
       return [x, y, 0.015 + ((lift - 0.015) * (1 - f) + rise) * (1 - f * f)];
     };
-    relief(40, 20, mouth, (t, v) => {
+    relief(28, 10, mouth, (t, v) => {
       const w = Math.sin(Math.PI * t);
       if (v > 0.4 && v < 0.6) return [Math.round(140 - 86 * w), 25, 18];
       const upper = v < 0.4, f = (upper ? 0.4 - v : v - 0.6) / 0.4;
@@ -361,25 +347,31 @@
         return [x, mid + (2 * v - 1) * width, h];
       };
       // Shade the strands on the tuft itself, including when seen edge-on.
-      const shades = Array.from({ length: 60 }, () => rand());
-      relief(shades.length, 8, (t, v) => tuft(s < 0 ? 1 - t : t, v), t => {
+      const shades = Array.from({ length: 40 }, () => rand());
+      relief(shades.length, 4, (t, v) => tuft(s < 0 ? 1 - t : t, v), t => {
         const k = shades[Math.floor(t * shades.length)];
         return [Math.round(63 + 45 * k), Math.round(29 + 23 * k), Math.round(19 + 14 * k)];
       }, true);
     }
     // Give the button the fruit's front bounds, with half a unit of
     // breathing room on each side. The leaf stays in the rendered head.
-    const lift = 1.85, { min, max, center } = BL.scene.boundsOf(shell), portraitFrame = geometry();
+    const lift = 1.85, { min, max, center } = BL.scene.boundsOf(merge(shell, features)), portraitFrame = geometry();
     const z = center[2] * depthScale * u;
     pushVert(portraitFrame, (min[0] - 0.5) * u, (min[1] + lift - 0.5) * u, z);
     pushVert(portraitFrame, (max[0] + 0.5) * u, (max[1] + lift + 0.5) * u, z);
     headNode.skins = { portraitFrame };
-    // Share the same flecks across both blink poses to leave room in the bake.
-    const spots = H.scaled(BL.models.moved(flecks, 0, lift, 0), u);
-    for (let i = 2; i < spots.verts.length; i += 3) spots.verts[i] *= depthScale;
-    for (const f of spots.faces) delete f.emissive;
-    spots.smooth = true;
-    BL.scene.addChild(headNode, BL.scene.createNode({ geometry: spots }));
+    // The brows, nose, mouth and mustache are one piece under the head, shared
+    // by both blink poses, so the file carries them once.
+    {
+      const shared = H.scaled(BL.models.moved(features, 0, lift, 0), u);
+      for (let i = 2; i < shared.verts.length; i += 3) shared.verts[i] *= depthScale;
+      settle(shared);
+      shared.smooth = true;
+      const node = BL.scene.createNode({ geometry: shared });
+      // The face button paints back to front: keep these over the peel's larger faces.
+      node.depthBias = -0.03;
+      BL.scene.addChild(headNode, node);
+    }
     const stem = geometry();
     H.loft(stem, [[4.24, 0.28, 0.29, 0.14], [5.83, 0.34, 0.33, 0.18, 0.05, -0.08],
       [7.45, 0.63, 0.5, 0.31, -0.04, -0.18], [7.56, 0.55, 0.42, 0.21, -0.02, -0.18]], ["#334820", "#34582b", "#6e8839"]);
@@ -444,7 +436,7 @@
       for (let i = 2; i < head.verts.length; i += 3) head.verts[i] *= depthScale;
       // Only the open eyes have highlights. Omit the all-zero emission
       // channel on the closed head to keep the two poses within bake size.
-      if (closed) for (const f of head.faces) delete f.emissive;
+      settle(head, !closed);
       head.smooth = true;
       return head;
     };
@@ -616,7 +608,7 @@
     }
     if (side < 0) for (const f of g.faces) f.i.reverse();
     g.smooth = true;
-    return H.scaled(g, u);
+    return settle(H.scaled(g, u));
   };
   const stocking = (side, u) => {
     const g = geometry(), black = "#242127", sole = "#16131a";
@@ -629,12 +621,12 @@
     round(g, [[-7, 1.93, 2.28, 0, 0.53], [-6.85, 2.1, 2.71, 0, 0.8], [-6.58, 2.14, 2.86, 0, 0.89],
       [-6.47, 2.13, 2.82, 0, 0.88], [-6.05, 2.08, 2.66, 0, 0.79], [-5.58, 1.9, 2.31, 0, 0.56],
       [-5.2, 1.54, 1.6, 0, 0.14], [-4.94, 1.32, 1.3], [-4.78, 1.41, 1.38], [-4.61, 1.34, 1.31]],
-      [sole, sole, "#514442", black, black, black, "#302b30", sole, "#3c3539"], 20);
+      [sole, sole, "#514442", black, black, black, "#302b30", sole, "#3c3539"], 14);
     g.toes = g.faces.length;
     round(g, [[-7, 1.96, 1.77, 0, 3.26], [-6.85, 2.21, 1.95, 0, 3.3], [-6.58, 2.34, 2.02, 0, 3.34],
       [-6.47, 2.36, 2.04, 0, 3.34], [-6.07, 2.36, 2.04, 0, 3.34], [-5.69, 2.21, 1.91, 0, 3.37],
       [-5.34, 1.92, 1.64, 0, 3.4], [-5.09, 1.48, 1.24, 0, 3.48], [-4.94, 0.91, 0.77, 0, 3.55],
-      [-4.88, 0.41, 0.35, 0, 3.56]], [sole, sole, "#514442", black, black, black, "#2e292f", "#353035", "#393338"], 24);
+      [-4.88, 0.41, 0.35, 0, 3.56]], [sole, sole, "#514442", black, black, black, "#2e292f", "#353035", "#393338"], 18);
     const glint = Array.from({ length: 16 }, (_, i) => {
       const a = i * Math.PI / 8, x = 0.47 * Math.cos(a) - 0.4, z = 4.58 + 0.17 * Math.sin(a);
       return [x, -5.01 - 0.53 * (z - 4.58) - 0.13 * x * x, z];
@@ -646,6 +638,8 @@
       g.verts[i] = x * Math.cos(angle) + z * Math.sin(angle);
       g.verts[i + 2] = (z * Math.cos(angle) - x * Math.sin(angle)) * 0.78;
     }
+    // The stride finds the knee seam by its exact height, so these stay unrounded.
+    for (const f of g.faces) delete f.emissive;
     return H.scaled(g, u);
   };
   const brain = u => {
@@ -666,11 +660,14 @@
     // Sweep each hemisphere from the nape to the forehead. Bend the folds
     // over the crown and cut a deeper groove above the temporal lobe.
     const ridge = [0.16, 0.034, 0, 0, 0.034], steps = 40, arcs = 38;
+    // The folds keep every ring and line that shapes a groove; the flats between take fewer.
+    const along = Array.from({ length: steps + 1 }, (_, i) => steps - i).filter(i => i % 5 < 2 || i % 5 === 4);
+    const across = Array.from({ length: arcs + 1 }, (_, j) => j).filter(j => j % 2 === 0 || j === 21);
     for (const side of [-1, 1]) {
       let prev;
-      for (let i = steps; i >= 0; i--) {
+      for (const i of along) {
         const row = [], a = Math.PI * i / steps, span = Math.sin(a), pole = i === steps || !i;
-        for (let j = 0; j <= arcs; j++) {
+        for (const j of across) {
           if (pole && j) { row.push(row[0]); continue; }
           const b = Math.PI * j / arcs;
           const bend = 0.12 * Math.sin(5 * b + 3 * a + side * 0.45) + 0.055 * Math.sin(7 * a - 3 * b);
@@ -685,9 +682,9 @@
           const z = -0.28 + 3.98 * r * Math.cos(t);
           row.push(pushVert(g, side * x, y, z));
         }
-        if (prev) for (let j = 0; j <= arcs; j++) {
-          const k = j === arcs ? 0 : j + 1;
-          const ids = [row[j], row[k], prev[k], prev[j]];
+        if (prev) for (const [n, j] of across.entries()) {
+          const k = (n + 1) % across.length;
+          const ids = [row[n], row[k], prev[k], prev[n]];
           if (pole) ids.shift();
           if (i === steps - 1) ids.pop();
           const groove = i % 5 === 0 || i % 5 === 4 || j === 20 || j === 21 || j === arcs;
@@ -696,9 +693,8 @@
         prev = row;
       }
     }
-    for (const f of g.faces) delete f.emissive;
     g.smooth = true;
-    return H.scaled(g, u);
+    return settle(H.scaled(g, u));
   };
   const buildApple = (k) => {
     const { parts, u } = k, body = BL.bodyFrameV2.build(k);
@@ -865,14 +861,14 @@
       parts.push(tube({ rings: 5, segments: 5, path: t => ({ x: x + side * 1.58 * t ** 4, y: y - .63 - .68 * t + .43 * t * t, z: z + 28 + 10 * t }),
         radius: t => .4 - .33 * t, colorFn: () => "#92283e" }));
     }
-    return BL.heroBody.scaled(merge(...parts), .01);
+    return settle(BL.heroBody.scaled(merge(...parts), .01));
   };
   BL.characters.add({
     handle: "w-s-bitcoin",
     joined: 1788800916,
     lastCommit: 1788178261,
     look: { frame: 2, skin: linen, height: 0.96, stoneAxe: true, hairless: true,
-      headGlossFaces: around * bands.reduce((sum, n) => sum + n, 0) },
+      headGlossFaces: around * (rings.length - 1) },
     dress: {
       extras(k) {
         const pet = k.parts.dog = BL.scene.createNode({ geometry: python(false), position: { x: 1, y: -k.legH, z: 0 } });
