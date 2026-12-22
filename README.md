@@ -39,8 +39,9 @@ snapshot stays tied to the old published body.
 
 ## Changing my character
 
-1. Edit the source. Use a clean, separate Ooga Booga Land checkout to preview it as `src/characters/w-s-bitcoin.js`.
-2. From that checkout, run `npm run build` and then `npm run character:bake -- w-s-bitcoin /path/to/ooga/character/w-s-bitcoin/character.json`.
-3. Review the result. Commit the source and baked character together in this repository and merge into `rock`.
+1. Edit my source here. In a clean, separate Ooga Booga Land checkout run `npm run build`.
+2. Run `node scripts/characters.mjs --author w-s-bitcoin /path/to/ooga/character/w-s-bitcoin/src/w-s-bitcoin.js` to put my own source in the local preview. Keep the reviewed island files intact.
+3. Run `npm run character:bake -- w-s-bitcoin /path/to/ooga/character/w-s-bitcoin/character.json`, then `npm run build` to restore the normal preview.
+4. Review the result. Commit the source and baked character together here. Merge into `rock` only once the island supports these settings.
 
 See [the island’s repository guide](https://github.com/OogaBoogaX/oogaboogaland/blob/rock/docs/character-repos.md) for version compatibility and validation.
