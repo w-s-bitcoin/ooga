@@ -7,7 +7,7 @@ My character for [Ooga Booga Land](https://oogabooga.land). The island reads the
 - [character/w-s-bitcoin/src/w-s-bitcoin.js](character/w-s-bitcoin/src/w-s-bitcoin.js) is the editable source.
 - [My outfits](wardrobe/outfits.json) are my Studio presets. Everyday keeps my original headwear. Straw hat adds a fitted hat. Both leave my pet choice alone.
 - [My pet collection](pets/pets.json) keeps my crocodile active at 100%, with my original python still saved. Set `"active"` to `"original"` to switch back to the python or `null` to hide both.
-- [main-room/](main-room/) is reserved for a future room.
+- [main-room/](main-room/) contains my HQ 2 claim and writing desk.
 
 ## Wearing an outfit
 
