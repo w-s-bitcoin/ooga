@@ -1,0 +1,13 @@
+{
+  "width": 9.46,
+  "depth": 8.4,
+  "height": 8,
+  "z": -0.5,
+  "lift": 1,
+  "rubyLift": 0.5,
+  "capScale": 1.05,
+  "helmetHidden": 2,
+  "tuckHood": false,
+  "portrait": { "center": 0.49, "light": 1.35 },
+  "helmet": [0.55, -0.7, 0.45]
+}
