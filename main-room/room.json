@@ -5,7 +5,7 @@
   "lighting": "amber",
   "furniture": "writing-desk",
   "art": "none",
-  "rug": "none",
+  "rug": "diamond",
   "shelf": ["none", "none", "none"],
   "welcome": "Welcome"
 }
