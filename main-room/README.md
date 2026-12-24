@@ -7,9 +7,10 @@ Keep media links, guest lists and stream data out of this file. See the [room gu
 ## Previewing my HQ 2 design
 
 [My local source](src/hq2.mjs) prints the room file. The diamond rug gives
-my croc a place in the bedroom pilot. The clear shelves and writing desk
-keep the study layout available there. The projector and beanbags depend
-on OBL's [separate pilot](https://github.com/OogaBoogaX/oogaboogaland/pull/1797).
+my croc a resting place in the study. I keep the writing desk and clear
+shelves in both designs. The study adds two beanbags, an inset fireplace
+and a projector showing the laptop's sunset. Screen sharing and playback
+remain in the island’s [local pilot](https://github.com/OogaBoogaX/oogaboogaland/pull/1797).
 My [pet collection](../pets/pets.json) controls which companion I wear.
 
 Run this from a built OBL checkout with the
@@ -24,6 +25,15 @@ node scripts/room-preview.mjs w-s-bitcoin untracked/hq2-review untracked/hq2-pic
 ```
 
 An unchanged build gives an empty diff. Review any changes before copying
-anything. The picture shows the standard editor view without pilot features.
-The island reads only the published JSON. These commands leave my room,
-guest settings and active pet alone.
+anything. To compare the study, use an OBL build
+with [study support](https://github.com/OogaBoogaX/oogaboogaland/pull/1830).
+
+```sh
+node "$apple/main-room/src/hq2.mjs" --study > untracked/hq2-study.json
+node scripts/personal-ooga.mjs room "$apple" untracked/hq2-study.json untracked/hq2-study-review
+node scripts/room-preview.mjs w-s-bitcoin untracked/hq2-study-review untracked/hq2-study-pictures
+```
+
+The study proposal adds only `"study": true`. These commands leave the
+published JSON, guest settings and active pet alone. The editor preview
+shows the furnishings. My croc appears when I visit with it in game.
