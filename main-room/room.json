@@ -7,5 +7,6 @@
   "art": "none",
   "rug": "diamond",
   "shelf": ["none", "none", "none"],
-  "welcome": "Welcome"
+  "welcome": "Welcome",
+  "study": true
 }
