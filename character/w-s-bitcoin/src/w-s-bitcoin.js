@@ -479,8 +479,9 @@
         return pushVert(g, x + across*c - rise*s, y + across*s + rise*c, z + depth*Math.cos(curl));
       });
     };
-    const join = (a, b) => {
+    const join = (a, b, thumbOpening = false) => {
       for (let j = 0; j < a.length; j++) {
+        if (thumbOpening && j >= 10 && j < 14) continue;
         const k = (j + 1) % a.length;
         face(g, [a[j], a[k], b[k], b[j]], tone);
       }
@@ -565,33 +566,60 @@
     const palm = open ? [[0, -0.04, 1.34, 0.56, 0], [0.26, 0, 1.26, 0.63, 0],
       [0.53, 0, 1.10, 0.64, 0], [0.76, 0, 0.86, 0.61, 0]]
       : grip ? [[-0.26, -0.87, 1.37, 0.45, 0.29], [0.09, -0.91, 1.35, 0.45, -0.10],
-        [0.46, -0.79, 1.28, 0.47, -0.49], [0.76, -0.51, 1.09, 0.48, -0.79]]
+        [0.46, -0.79, 1.28, 0.47, -0.49], [0.72, -0.53, 1.18, 0.465, -0.74],
+        [0.91, -0.32, 0.93, 0.52, -0.46], [1.16, -0.105, 0.74, 0.56, -0.09],
+        [1.32, -0.11, 0.35, 0.30, 0]]
       : [[-0.29, -0.43, 1.36, 0.51, 0.42], [0.09, -0.37, 1.32, 0.68, -0.06],
         [0.50, -0.21, 1.22, 0.73, -0.38], [0.73, -0.10, 1.00, 0.66, -0.43]];
-    palm.push([0.94, grip ? -0.19 : 0, 0.75, 0.60, grip ? -0.91 : 0], [1.23, 0, 0.56, 0.52, 0]);
+    if (!grip) palm.push([0.94, 0, 0.75, 0.60, 0], [1.23, 0, 0.56, 0.52, 0]);
+    const rows = [];
     let prev = rim;
     for (const [y, z, w, d, tilt] of palm) {
-      const row = profile.map(([x, sign]) => {
+      const row = profile.map(([x, sign], j) => {
+        if (grip && rows.length === 4 && j > 10 && j < 14) return -1;
+        if (grip && x > 0 && rows.length >= 3 && rows.length <= 5) x *= x;
         const depth = sign*d*Math.sqrt(Math.max(0, 1-Math.abs(x)**(w > 1 ? 3 : 2)));
-        return pushVert(g, x*w, y+depth*Math.sin(tilt), z+depth*Math.cos(tilt));
+        const heel = grip ? (rows.length === 3 ? 0.11 : rows.length === 4 ? 0.24 : 0) * Math.max(0, x)**3 : 0;
+        return pushVert(g, x*w + heel, y+depth*Math.sin(tilt), z+depth*Math.cos(tilt));
       });
-      join(prev, row);
+      join(prev, row, grip && (rows.length === 4 || rows.length === 5));
+      rows.push(row);
       prev = row;
     }
     face(g, prev, tone);
-    // Thumb heel sits well inside the palm. The tip opposes the fingers
-    // round a handle and crosses the outside of a closed fist.
+    // The thumb opposes the fingers around a handle and crosses a closed fist.
     const thumb = open ? [[0.40, 0.44, 0.02, 0.39, 0.39, 0.40, 1.17],
       [0.70, 0.31, 0.21, 0.43, 0.42, 0.55, 0.95], [0.92, 0.10, 0.41, 0.41, 0.40, 0.58, 0.60],
       [1.05, -0.14, 0.58, 0.39, 0.38, 0.48, 0.30], [1.11, -0.39, 0.68, 0.37, 0.36, 0.30, 0.02],
       [1.08, -0.61, 0.74, 0.35, 0.35, 0.16, -0.30]]
-      : grip ? [[0.42, 1.08, -0.10, 0.48, 0.50, 1.38, 0], [0.80, 0.90, 0.29, 0.48, 0.46, 1.04, 0],
-        [0.88, 0.54, 0.73, 0.43, 0.42, 0.60, 0], [0.70, 0.08, 0.90, 0.40, 0.40, 0.06, -0.30]]
+      : grip ? [[0.80, 0.97, 0.13, 0.51, 0.50, 1.42, 0.09], [0.87, 0.86, 0.45, 0.46, 0.45, 1.08, 0],
+        [0.85, 0.54, 0.74, 0.43, 0.42, 0.60, 0], [0.70, 0.08, 0.90, 0.40, 0.40, 0.06, -0.30]]
       : [[0.55, 0.32, -0.19, 0.37, 0.37, 2.12, -0.81], [0.73, 0.44, 0.12, 0.49, 0.49, 1.89, -0.81],
         [0.80, 0.46, 0.39, 0.50, 0.50, 1.53, -0.81], [0.76, 0.37, 0.64, 0.49, 0.49, 1.03, -0.81],
         [0.64, 0.16, 0.88, 0.46, 0.46, 0.67, -0.82], [0.42, -0.07, 1.02, 0.44, 0.44, 0.28, -0.94],
         [0.18, -0.23, 1.06, 0.425, 0.425, 0.04, -1.15], [-0.06, -0.35, 1.04, 0.40, 0.40, -0.14, -1.32]];
-    face(g, digit(thumb), tone);
+    const base = digit(thumb);
+    if (grip) {
+      // Stitch the twelve points of the heel to the four-by-two opening
+      // in the palm. The wrist, thumb and palm share one smooth surface.
+      const [pad, heel, cuff] = rows.slice(3);
+      for (const v of base) g.verts[3*v+2] -= 0.44 * (g.verts[3*v] - 0.80);
+      const opening = [cuff[12], cuff[13], cuff[14], heel[14], pad[14], pad[13],
+        pad[12], pad[11], pad[10], heel[10], cuff[10], cuff[11]];
+      join(base, opening);
+      // Round the web into the wrist without moving the thumb pad, the
+      // fingers touching the shaft or the ring buried inside the cuff.
+      const seam = new Map([...opening, ...base, heel[15], heel[16], pad[15]].map(v => [v, []]));
+      for (const { i } of g.faces) for (let j = 0; j < i.length; j++)
+        seam.get(i[j])?.push(i[(j+1) % i.length]);
+      for (let pass = 0; pass < 5; pass++) {
+        const p = g.verts.slice();
+        for (const [v, around] of seam) for (let k = 0; k < 3; k++) {
+          const mean = around.reduce((s, a) => s + p[3*a + k], 0) / around.length;
+          g.verts[3*v+k] = (p[3*v+k] + mean) * 0.5;
+        }
+      }
+    } else face(g, base, tone);
     const c = Math.cos(palmTurn), s = Math.sin(palmTurn);
     for (let i = 0; i < g.verts.length; i += 3) {
       const x = g.verts[i], z = g.verts[i+2];
